@@ -80,7 +80,8 @@ export function syncGameModeUi(dom: AppDom, state: AppState): void {
   setGamePanelValue(dom.gameTremBonusCount, String(summary.tremBonusCount), 4);
   setGamePanelValue(dom.gameCombo, String(summary.bestCombo));
   setGamePanelValue(dom.gameScore, String(Math.round(summary.score)), 10);
-  dom.gameSyncValue.textContent = formatGameSyncOffsetMs(state.gameSyncOffsetMs);
+  dom.gameHitEffectModeInput.value = String(["off", "simple", "glow"].indexOf(state.gameHitEffectMode));
+  dom.gameHitEffectModeInput.setAttribute("aria-valuetext", state.gameHitEffectMode);
   dom.practiceSyncValue.textContent = formatGameSyncOffsetMs(state.gameSyncOffsetMs);
   dom.practiceDisplayValue.textContent = `${state.gameDisplayOffsetMs >= 0 ? "+" : ""}${state.gameDisplayOffsetMs} ms`;
   for (const button of modeButtons) {

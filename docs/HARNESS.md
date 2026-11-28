@@ -259,7 +259,7 @@ Interpretation rules:
 Post-exhibition feature specifications (2026-11-28 current work):
 - `docs/3.11-midi-import-spec.md` — 명세 협의 재개. 6.18 현재 레이아웃 유지 선택 및 없는 음의 확인 후 제외 추가
 - `docs/3.12-playback-timbre-spec.md` — 전체 공통 음색 확장 요구 확정, 피아노 등 제공 방식·목록은 협의 초안
-- `docs/3.13-practice-hit-effect-spec.md` — 작은 파동 채택. Sync 팝업의 Effect 체크박스·기본 On·선택 저장 확정, Settings 이름과 세부 동작 제안. 제품 미구현
+- `docs/3.13-practice-hit-effect-spec.md` — 100ms·48/24px·glow/simple/off·Settings 즉시 저장. gliss는 기존 Perfect/Ok만 사용. 12절 첫 버전 로컬 구현 결과; 실연 확인·배포 전
 
 Graduation exhibition / stable maintenance (previous phase):
 - `docs/4.3-exhibition-maintenance-plan.md` — 작업 계획; 구현 완료 명세 아님. 3차 확장 중단, 전시 준비, 트랙 유지·싱크 검토·모바일 가설 검증 재개점
@@ -378,7 +378,7 @@ Appendix:
 `extension-plan`
 - `3.11-midi-import-spec.md` — 부분 확정; 2026-11-28 명세 협의 재개. 기존 확정 정책과 6.18 확정 요구를 보존하고 제안은 별도 협의
 - `3.12-playback-timbre-spec.md` — 전체 공통 적용 확정 / 제공 목록·backend·UI·저장 상세 제안
-- `3.13-practice-hit-effect-spec.md` — 작은 파동·Effect On/Off·기본 On·선택 저장 확정. UI·연출 제안은 별도 확정 필요
+- `3.13-practice-hit-effect-spec.md` — 이번 이펙트 작업의 task-local 명세. 사용자 요구·구현 기본안·첫 버전 구현 결과를 구분; 로컬 구현 완료
 - `3.0-extendplan-game-mode.md`
 - `3.1-extension-roadmap.md`
 - `3.2-karaoke-game-mode-spec.md`
@@ -429,6 +429,56 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-11-29 Practice 작은 파동·Settings 첫 버전 — 로컬 구현 완료
+
+- 최신 판정 표시 확장: Bad/Miss도 기존 문자 색상의 빛 띠를 표시한다. 두 모드 모두 실패 판정에는 그라데이션만 사용하며 새 불티/밝은 성공 명중점을 붙이지 않는다. 이전 성공 불티는 원래 수명대로 남는다. off·scoreEligible=false 제외는 유지한다. 브라우저 110개 검사 통과. 현재 발생 기준은 `3.13` 18절.
+- 최신 불티 조정: 밝기 1·번짐 4px로 복원, 수명 800~1200ms(전반 55% 선명/후반 45% 감쇠). 초기 속도 24~60px/s는 유지하고 감속 계수를 1로 낮춰 이동 거리를 늘렸다. 최대 48개·중력 없는 방사형은 유지한다. 작업본의 별도 띠 길이 40px 변경을 보존했으므로 현재 40×21px다. 브라우저 88개 검사 통과, 상세는 `3.13` 17절.
+- 최신 외형 조정: 띠는 96×21px, 양끝과 위아래 가장자리를 그라데이션으로 감쇠한다. 불티의 중력을 제거하고 초기 속도 24~60px/s로 낮춰 사방으로 천천히 퍼지며 감속하게 했다. 수명·개수 상한은 유지하며 브라우저 85개 검사 통과. 현재 외형 기준은 `3.13` 16절이다.
+- 최신 수명 변경: 사용자 Embers 이미지와 시도 승인에 따라 판정 주기와 표시 수명을 분리했다. 띠는 명중마다 밝기 갱신(60ms 유지+160ms 감쇠), glow 불티는 개별 250~400ms·4~6개 발생·최대 48개로 겹쳐 남는다. RAF 하나로 표시만 갱신하고 만료/모드 전환/정지 시 회수한다. 브라우저 81개 검사 통과. Embers 공식 저장소는 이슈용, EmbersX는 AGPL-3.0이어서 코드 복사 없이 독립 구현했다. 현재 규격·참고 출처는 `3.13` 15절이며 아래 100ms 전체 삭제 규칙은 이전 이력이다.
+- 현재 최종 형태: 사용자 요청으로 우측 그라데이션(simple) / 같은 그라데이션+떨어지는 불티(glow)로 변경했다. 공통 96×10px·100ms이며 롱노트 별도 크기와 hold 성공 이력 처리를 제거했다. glow의 불티 5개는 부모와 함께 교체·만료된다. 최신 기준은 `3.13` 14절. 브라우저 63개 효과 검사 및 기존 Settings 검사를 통과했다.
+- 최신 형태: 원형 확산이 산만하다는 사용자 피드백으로 세로 빛기둥으로 교체했다. 일반 10×96px·hold 후속 6×48px, 100ms·판정색·glow/simple/off는 유지한다. 구체적인 폭·높이는 첫 구현 조정값이며 `3.13` 13절을 따른다. 아래 원형 파동 기록은 이전 시안 이력이다.
+- 최신 크기 조정: 사용자 요청으로 파동 지름을 두 배로 늘렸다. 일반/gliss·hold 첫 성공은 96px, hold 후속 성공은 48px다. 아래 초기 구현 기록의 48/24px를 대체하며 수명 100ms·선명도 설정은 유지한다.
+- 실연 가시성 피드백 반영: 파동 선 두께 3px·초기 배율 0.55·어두운 외곽선 1px, 처음 70ms 불투명/마지막 30ms 감쇠로 조정했다. 전체 100ms·48/24px·판정 색상과 발생 조건은 유지한다.
+- 후속 UI 조정: Effect Setting은 왼쪽 `off` → 가운데 `simple` → 오른쪽 끝 `glow` 순서다. 기본 glow·기존 저장 모드는 유지한다.
+- 사용자 후속 구현 승인에 따라 `3.13`의 작은 파동을 구현했다. 기존 최종 scoreEligible Perfect/Ok 문자 표시 직후 100ms 파동을 표시하며 일반/gliss 48px·동일 hold 후속 24px다. 단일 노드 교체, pause/숨김 정리, 새 연습/악보 교체의 이력 초기화를 연결했다. 판정·점수·parser/analyzer·ScoreFile 계약은 변경하지 않았다.
+- Settings에 glow/simple/off 3단 슬라이드를 추가했다. 기본 glow·브라우저 저장·즉시 적용이며 저장 실패 후 악보 교체도 현재 선택을 유지한다. Effects→Display offset→Input Sync 순서, Apply·진입 ms 제거, 좁은 화면 배치 보완 및 한영 매뉴얼/실제 스크린샷 갱신을 완료했다.
+- build·test:game 통과. 새 `dev/test_game_hit_effect_browser.cjs`로 실제 앱의 설정 저장/재방문/키보드/저장 실패 후 악보 교체/4개 화면 폭과 파동 표시·수명·정리 경계를 검사했다. 자동 검사는 합성 판정 입력을 포함하며 실제 마이크·YouTube 병행·저사양 성능 검사는 남아 있다.
+- 다음 작업은 사용자의 실연에 따른 수명·크기·glow 조정이다. 잇단음 미니 악보는 후속 논의만 진행하며 자동 구현하지 않는다. 기존 문서 변경을 보존했고 커밋·푸시·배포 사본 수정·배포는 하지 않았다. 상세 구현 기본값과 검증 범위는 `3.13` 12절을 따른다.
+- 최종 검사: build·test:game, 새 파동/저장 fallback 60개, Settings 4개 화면 폭·키보드·재방문·저장 실패 유지, 기존 점수 패널 504개 조합 통과. 실제 마이크 입력으로 효과의 체감 강도를 확인하는 단계는 남아 있다.
+
+### 2026-11-28 이펙트 명세 정리 완료 / 다음 대화 구현 재개점
+
+- 사용자 최종 확인: gliss도 기존 scoreEligible Perfect/Ok에만 일반 48px 파동을 띄운다. Gliss! 보너스나 별도 추종 판정으로 파동을 추가하지 않는다. hold 첫 성공 48px·후속 24px, glow/simple 모두 100ms 확산, glow만 약한 빛 번짐을 유지한다.
+- 사용자 요청으로 이번 대화는 문서 정리만 수행했다. `3.13` 0절 확정표·4절 연출·7절 설정·8절 모듈/함수·9절 구현 기본안·10절 충돌 정리·11절 재개 절차를 기준으로 다음 구현을 시작한다. 오래된 체크박스/boolean·250ms 중첩·gliss 별도 판정 제안은 재적용하지 않는다.
+- Settings는 Effect Setting의 glow/simple/off 3단 슬라이드→Display offset→Input Sync 순서, 전부 즉시 적용·저장, Apply·진입 ms 제거다. 기존 점수 패널 소형화·계열별 줄 분리와 높이 안정성을 유지한다.
+- 초기 glow 대응·단일 노드 교체·OS 자동 전환 미추가 등은 사용자 확정과 구분한 구현 기본안이다. 실제 코드에서 hold 식별 입력·session 소유권·pause/clear 수명을 점검한 뒤 연결한다. 기존 sample DTO에 hold 속성이 있다고 가정하지 않는다.
+- 제품 기준 HEAD는 `5f6c6c6`이다. 이펙트 controller·Settings 3단 UI는 미구현이고 비교 HTML은 제품이 아니다. 이번 작업은 문서만 변경했으며 빌드/테스트·커밋·배포를 하지 않았다. 다음 대화에서는 현재 git 상태를 다시 확인하고 설정→controller/CSS→sample/수명→검증/매뉴얼 순으로 진행한다.
+
+### 2026-11-28 simple 확산·hold 반복 크기 확정 — 명세 갱신
+
+- 사용자 답변: simple에도 최소한의 확산을 적용한다. glow만 제외하고 기존 100ms 수명은 유지한다. hold 첫 성공 최대 48px·후속 성공마다 24px 반복안을 승인했다.
+- gliss 중간은 일반 파동과 같게 한다는 후속 답변을 `3.13`에 반영했다. 크기는 일반 48px로 해석하고, 발생은 일반 Perfect/Ok만인지 별도 Gliss! 보너스도 포함하는지 확인 중이다. 새로운 gliss 성공 판정 로직을 임의로 추가하지 않는다.
+- 문서만 갱신했으며 제품 구현·빌드/테스트·커밋·배포는 하지 않았다.
+
+### 2026-11-28 Effect 3단 모드·glow·긴 이벤트 반복 방향 확정 — 명세 갱신
+
+- 사용자 결정: 약한 glow, 화면 기준 최대 지름 48px, Effects→Display offset→Input Sync 배치, Settings 진입 ms 제거를 채택했다. 체크박스 대신 `Effect Setting : glow / simple / off` 3단 슬라이드로 동작 줄이기 선택을 통합한다. 선택 즉시 적용·저장과 Apply 제거는 유지한다.
+- hold·gliss 모두 긴 이벤트의 작은 파동 반복을 추가한다. `3.13`을 갱신하고 boolean 설정/함수 계획을 mode 타입·load/save·setMode 계약으로 대체했다. simple의 정적/확산 여부, 반복 크기, gliss 중간의 별도 성공 경로는 추가 협의한다.
+- 기존 일반 sample은 NoteEvent 대상이고 Gliss!는 별도 보너스 경로이므로 기존 DTO만으로 모든 gliss 중간 파동이 자동 해결된다고 단정하지 않는다. 제품 구현·빌드/테스트·커밋·배포는 하지 않았다.
+
+### 2026-11-28 파동 100ms·판정 색상·Settings 즉시 적용 확정 — 명세 갱신
+
+- 사용자 결정: 파동은 우선 100ms에 사라지고 실사용 후 조정한다. 색상은 기존 판정 문자와 동일하게 한다. glow 여부는 검토 중이다. 이전 250ms·3개 중첩안은 미채택이다.
+- Effect뿐 아니라 Practice의 Input Sync·Display offset도 변경 즉시 적용·저장하고 Apply를 제거한다. 현재 코드의 두 offset setter는 이미 즉시 저장하며 Apply는 시험 종료·닫기만 수행함을 확인했다. YouTube offset 정책 변경은 포함하지 않는다.
+- `3.13` 발생/설정/모듈/검증 항목과 `3.2` 13.3절의 후속 정책을 갱신했다. 크기·glow·동작 줄이기·Settings 세부 배치 등 잔여 협의를 이어간다. 제품 코드·빌드/테스트·커밋·배포는 수행하지 않았다.
+
+### 2026-11-28 명중 이펙트 모듈 계획·발생 주기 확정 — 명세 갱신
+
+- 사용자 커밋 완료 보고와 로컬 HEAD `5f6c6c6 Practice Mode UI 줄바꿈 문제 개선`을 확인했다. 아래 UI 변경의 미커밋 기록은 당시 상태이며 배포는 이번 작업에서 하지 않았다.
+- 사용자가 전용 `game_hit_effect.ts` controller·DOM/CSS·기존 설정 저장 확장·판정 연결 방향에 동의했다. `3.13` 8절에 함수/책임/기존 수정 모듈/구현 순서를 기록했다.
+- 새 결정: 최종 성공 판정의 문자 갱신 시점과 파동 발생을 일치시킨다. 기존 약 0.1초 score-time 판정 간격과 문자 유지 500ms는 별개다. 긴 음만 독립 주기로 줄이거나 200ms 제한을 두는 이전 제안은 대체했다. Perfect/Ok 파동, Bad/Miss·보너스는 기존 문자 유지 방향이다.
+- 남은 협의는 지속 시간/중첩, 크기/색상, Effect 저장 적용 시점, 동작 줄이기 대응, Settings 세부 배치다. `3.13` 9절에 기록했다. 제품 구현·테스트 실행·커밋·배포는 하지 않았다.
 
 ### 2026-11-28 Practice 상세 판정과 주법 보너스 줄 분리 — 로컬 구현 완료
 
