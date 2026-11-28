@@ -155,26 +155,28 @@
                         <span class="status-pill game-status">off</span>
                     </div>
                     <p class="game-notice">Pitch judging is a practice aid and may not be exact. Use a microphone in a quiet place.</p>
-                    <div class="game-diagnostic-line" aria-label="Microphone input diagnostics">
+                    <div class="game-diagnostic-line" aria-label="Microphone input diagnostics" hidden>
                         <span>Mic <strong class="game-mic-state">--</strong></span>
                         <span>Hz <strong class="game-raw-frequency">--</strong></span>
                         <span>Clarity <strong class="game-clarity">--</strong></span>
                         <span>RMS <strong class="game-rms">--</strong></span>
                     </div>
-                    <div class="game-score-grid game-count-grid" aria-label="Practice mode judge counts">
+                    <div class="game-score-grid game-count-grid game-detail-grid" aria-label="Practice mode judge counts">
                         <span>Perfect <strong class="game-perfect-count">0</strong></span>
                         <span>Ok <strong class="game-ok-count">0</strong></span>
                         <span>Bad <strong class="game-bad-count">0</strong></span>
                         <span>Miss <strong class="game-miss-count">0</strong></span>
-                        <span>Combo <strong class="game-combo">0</strong></span>
-                        <span>Score <strong class="game-score">0</strong></span>
+                    </div>
+                    <div class="game-score-grid game-detail-grid game-bonus-grid" aria-label="Practice mode effect bonus counts">
+                        <span class="game-effect-gliss">Gliss! <strong class="game-gliss-bonus-count">0</strong></span>
+                        <span class="game-effect-vib">Vib! <strong class="game-vib-bonus-count">0</strong></span>
+                        <span class="game-effect-trem">Trem! <strong class="game-trem-bonus-count">0</strong></span>
                     </div>
                     <div class="game-score-grid game-total-grid" aria-label="Practice mode totals">
                         <span>Accuracy <strong class="game-accuracy">0%</strong></span>
                         <span>Timing <strong class="game-timing-accuracy">0%</strong></span>
-                        <span class="game-effect-gliss">Gliss! <strong class="game-gliss-bonus-count">0</strong></span>
-                        <span class="game-effect-vib">Vib! <strong class="game-vib-bonus-count">0</strong></span>
-                        <span class="game-effect-trem">Trem! <strong class="game-trem-bonus-count">0</strong></span>
+                        <span>Combo <strong class="game-combo">0</strong></span>
+                        <span>Score <strong class="game-score">0</strong></span>
                     </div>
                 </div>
             </section>

@@ -256,7 +256,12 @@ Interpretation rules:
 
 ## 5. Topic Entry Points
 
-Graduation exhibition / stable maintenance (current work):
+Post-exhibition feature specifications (2026-11-28 current work):
+- `docs/3.11-midi-import-spec.md` — 명세 협의 재개. 6.18 현재 레이아웃 유지 선택 및 없는 음의 확인 후 제외 추가
+- `docs/3.12-playback-timbre-spec.md` — 전체 공통 음색 확장 요구 확정, 피아노 등 제공 방식·목록은 협의 초안
+- `docs/3.13-practice-hit-effect-spec.md` — 작은 파동 채택. Sync 팝업의 Effect 체크박스·기본 On·선택 저장 확정, Settings 이름과 세부 동작 제안. 제품 미구현
+
+Graduation exhibition / stable maintenance (previous phase):
 - `docs/4.3-exhibition-maintenance-plan.md` — 작업 계획; 구현 완료 명세 아님. 3차 확장 중단, 전시 준비, 트랙 유지·싱크 검토·모바일 가설 검증 재개점
 - `docs/4.4-performance-comparison-presentation.md` — 발표·보고용 성능 비교 자료. 산출물 재사용·viewport·네 조건 표와 측정 조건을 정리한 자료이며 구현 명세가 아니다. Pages 링크 접근 실패로 로컬 원본과 `.agents/tmp/performance-presentation/`의 HTML·PDF를 준비했다.
 
@@ -371,6 +376,9 @@ Appendix:
 - `a1.0-open-source-reference-survey.md`
 
 `extension-plan`
+- `3.11-midi-import-spec.md` — 부분 확정; 2026-11-28 명세 협의 재개. 기존 확정 정책과 6.18 확정 요구를 보존하고 제안은 별도 협의
+- `3.12-playback-timbre-spec.md` — 전체 공통 적용 확정 / 제공 목록·backend·UI·저장 상세 제안
+- `3.13-practice-hit-effect-spec.md` — 작은 파동·Effect On/Off·기본 On·선택 저장 확정. UI·연출 제안은 별도 확정 필요
 - `3.0-extendplan-game-mode.md`
 - `3.1-extension-roadmap.md`
 - `3.2-karaoke-game-mode-spec.md`
@@ -421,6 +429,44 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-11-28 Practice 상세 판정과 주법 보너스 줄 분리 — 로컬 구현 완료
+
+- 사용자 확인 후 Perfect/Ok/Bad/Miss와 Gliss/Vib/Trem을 별도 행 그룹으로 나눴다. 제품 변경은 `index.html`의 그룹 분리뿐이며 기존 10px·4자리·78×20px 캡슐과 핵심 표시 크기는 유지한다.
+- `build`(타입·라이선스 포함)와 기존 브라우저 504개 조합 검사 통과. 두 그룹의 4/3개 구성과 세로 분리도 검사했다. 숫자 갱신에 따른 크기 변화는 없다.
+- 직전 배치와 비교해 320/390/1024/1280/1920px에서는 높이가 같았다. 768/900px에서는 이전에 같은 줄을 공유하던 두 계열이 분리되어 메뉴가 약 13px 높아졌다(기존 compact 배율 적용 후). 모든 화면에서 줄 수가 같다고 보장하지 않는다.
+- 로컬 구현이며 커밋·배포는 하지 않았다.
+
+### 2026-11-28 Practice 상세 표시 소형화 — 로컬 구현 완료
+
+- 사용자 후속 결정: 진단 정보는 표시하지 않고 상세 판정 7개는 유지하되 작은 고정 캡슐로 줄인다. `index.html`에서 진단 행을 hidden으로 숨기고 Perfect/Ok/Bad/Miss/Gliss/Vib/Trem을 한 그룹, Accuracy/Timing/Combo/Score를 핵심 그룹으로 모았다.
+- 상세는 10px 글자·4자리(28px) 숫자 공간·78×20px 캡슐·4px 간격이며 핵심은 12px와 이전 예약 폭을 유지한다. 숫자가 넘으면 전체 값을 유지하며 글자만 축소한다. 이전 단계의 모든 횟수 6자리 정책은 상세 7개에 한해 대체된다. 마이크 분석·판정·결과창은 유지한다.
+- `build`(타입·라이선스 포함), `test:game` 통과. `.agents/tmp/check-practice-panel-size.cjs`에서 7개 폭·2테마·3난이도·12값의 504개 모의 UI 갱신 조합 통과. 고정 치수·진단 숨김·전체 문자열·숫자 넘침 없음·메뉴/악보 경계 불변·pageerror 0 확인.
+- 높이 900px의 동일 브라우저 조건에서 직전 구현 대비 악보 영역 높이는 390px 폭에서 582.625→635.109px(약 +52px), 1280px에서 560→646px(+86px). 390/1280px 화면도 확인했다. 실기기/실제 마이크 연주 검증은 아니며 작은 화면은 기존 compact 배율을 유지한다.
+- 변경 경계는 HTML/CSS 및 app/game 표시 인자뿐이다. 사용자 확인 전 로컬 상태로 두었으며 커밋·배포는 하지 않았다. 이펙트/Settings는 별도 미구현이다.
+
+### 2026-11-28 Practice 점수 표시 폭 안정화 — 로컬 구현 완료
+
+- 사용자 보고: 숫자 모양·자릿수 증가로 캡슐이 넓어져 줄바꿈되고 메뉴·악보 높이가 연주 중 변했다. 사용자 선택은 전체 숫자 유지·표시 공간 사전 예약이다.
+- `playback.css`에서 숫자 고정 폭·캡슐 내부 줄바꿈 방지·줄 높이를 설정했다. `game_ui.ts`는 6문자(총점 10문자) 예약보다 긴 문자열만 글자 크기를 줄이며 작은 값에서는 복구한다. 숫자 축약이나 점수 계산 변경은 없다. 마이크 진단 표시도 같은 폭 변화 원인을 방지하도록 예약했다.
+- 영향 경계는 app/game 표시 및 CSS다. parser/analyzer/renderer/audio/저장 계약과 Practice 판정은 변경하지 않았다. 이펙트·Settings는 여전히 미구현이다.
+- `build`(타입·라이선스 포함), `test:game` 통과. `.agents/tmp/check-practice-panel-size.cjs`로 320~1920px 7개 폭·두 테마·세 난이도·8개 숫자 조합 총 336개를 확인했다. 실제 UI 갱신 함수를 호출한 모의 Practice 상태에서 캡슐/진단/메뉴/악보 영역 경계 불변, 전체 숫자 보존, 텍스트 넘침 및 pageerror 없음을 검사했다. 실제 마이크 연주·실기기 검증과는 구분한다.
+- 작은 숫자일 때도 공간을 선점하므로 기존 초기 화면보다 메뉴가 높아질 수 있다. 극단적으로 긴 값은 축소 표시한다. 커밋·배포는 하지 않았으며 다음은 사용자 화면 확인이다.
+
+### 2026-11-28 Practice 시안 선택과 설정 정책 — 최신 재개점
+
+- 파동/입자/음표 강조의 무음 비교 시안을 만들었다. 호스트 전환 버튼이 보이지 않는 사용자 보고에 따라 시안 상단에 직접 전환 버튼을 추가했다. 파일은 `.agents/visualizations/practice-hit-concepts.html`이며 제품 코드와 별개다.
+- 사용자가 작은 파동을 선택했다. 기존 Sync 팝업에 Effect 활성/비활성 체크박스를 추가하고 범용 이름으로 변경하도록 요청했다. 후속 답변은 기본 켜짐·선택 저장이다.
+- `3.13` 7절에 요구를 기록했다. 이름은 Settings를 권장하며 진입 버튼/제목 통일, Effect 즉시 적용·저장, 기존 판정 문자/dot 및 보정 시험 유지, 설정 수명·저장 오류·검증 항목은 상세 제안으로 구분했다.
+- 이번에는 문서만 갱신했다. 제품 코드·빌드/테스트·커밋·배포는 하지 않았다. 다음은 남은 연출·UI 세부 정책 확정 후 구현이다. 아래 시안 미선택 기록은 당시 이력이다.
+
+### 2026-11-28 졸업전시 종료 / 사용자 피드백 기반 명세 작성 — 최신 재개점
+
+- 사용자 확인으로 졸업전시회가 종료되었으며 구현 준비를 위한 명세 작업을 재개한다. 이번 요청은 MIDI 보충·공통 음색·Practice 명중 이펙트 세 문서 작성이다. 과거 후보 전체를 자동 착수하거나 제품 코드를 변경하지 않는다.
+- MIDI `3.11` 6.18: 현재 레이아웃 유지/전 음역 생성 선택권을 추가했다. 사용자 답변으로 기존 레이아웃에 없는 음은 제외 내역 확인 후 가져오기로 확정했다. 현재 레이아웃 유지의 기본 선택·snapshot·다중 string/행 대응·전부 제외 시 처리 등은 제안으로 구분했다. 기존 note 짝짓기·입력 오류 등 미확정 정책도 남아 있다.
+- 음색 `3.12`: 사용자 답변으로 전체 트랙 공통 음색부터 추가한다. 피아노를 중심으로 합성/샘플/backend 비교, 재생·미리듣기 일치, 로딩 수명·주법 지원·자산 라이선스·검증 기준을 작성했다. 실제 음색 목록·자산·backend는 미선정이다.
+- Practice `3.13`: 사용자 답변에 따라 시안 비교 초안만 작성했다. 작은 파동·짧은 입자·음표 강조를 비교하며 판정/점수 유지, sample 중복 방지·긴 음·수명·부하 제한은 제안이다. 최종 시안이나 기본값을 확정하지 않았다.
+- 2026-11-02 전시 준비 중단 지시와 10절 요약의 당시 다음 작업은 이번 명세 재개 범위에서 대체한다. `1.0`, `3.1`, `3.3`, `4.3`에 새 방향을 연결했다. 제품 기준은 아래 11월 22일 배포 기록이며 새 구현·의존성 설치·빌드/테스트·커밋·배포는 수행하지 않았다.
 
 ### 2026-11-22 터치 지우개와 Tuplet 슬롯 너비 조정 배포 완료 — 최신 재개점
 
@@ -2328,6 +2374,8 @@ If memo content is explicitly adopted by the user for implementation order or st
 - gliss, mute, trem/vib, tuplet analyzer/render connections, basic Web Audio playback, pause/seek state, metadata/details editing, and edit UX helpers have first-pass implementations
 
 ## 10. Current Progress Summary
+
+2026-11-28 재개 안내: 졸업전시 종료 후 세 기능 명세를 작성했다. 현재 작업은 9절의 11월 28일 기록을 우선하고, 제품 최신 배포는 11월 22일 기록을 따른다. 아래 11월 2일 요약의 배포 번호·중단·다음 작업은 당시 상태다.
 
 ### 현재 요약 — 2026-11-02
 

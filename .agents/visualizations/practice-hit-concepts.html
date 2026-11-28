@@ -1,0 +1,152 @@
+<div id="practice-hit-concepts">
+  <div class="ph-switcher" role="group" aria-label="시안 선택">
+    <button type="button" data-choice="0" aria-pressed="true">작은 파동</button>
+    <button type="button" data-choice="1" aria-pressed="false">짧은 입자</button>
+    <button type="button" data-choice="2" aria-pressed="false">음표 강조</button>
+  </div>
+  <div class="ph-variants" aria-label="Practice 명중 이펙트 세 시안">
+    <section data-variant="작은 파동" aria-label="작은 파동 시안"><div class="ph-product" data-kind="ripple" aria-label="파동 연출 설정"></div></section>
+    <section data-variant="짧은 입자" aria-label="짧은 입자 시안" hidden><div class="ph-product" data-kind="particles" aria-label="입자 연출 설정"></div></section>
+    <section data-variant="음표 강조" aria-label="음표 강조 시안" hidden><div class="ph-product" data-kind="highlight" aria-label="음표 강조 설정"></div></section>
+  </div>
+</div>
+<style>
+#practice-hit-concepts .ph-switcher{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;}
+#practice-hit-concepts .ph-switcher button{font:14px/1.5 system-ui,sans-serif;min-height:44px;padding:8px 14px;border:1px solid light-dark(#cbd3de,#435165);border-radius:6px;background:light-dark(#eef1f5,#202733);color:light-dark(#253142,#e6edf7);cursor:pointer;}
+#practice-hit-concepts .ph-switcher button[aria-pressed="true"]{background:light-dark(#253142,#e6edf7);color:light-dark(#fafbfc,#161b23);}
+#practice-hit-concepts .ph-variants>section[hidden]{display:none!important;}
+#practice-hit-concepts .ph-product{--ph-bg:light-dark(#fafbfc,#161b23);--ph-panel:light-dark(#eef1f5,#202733);--ph-ink:light-dark(#253142,#e6edf7);--ph-sub:light-dark(#586579,#a7b5c9);--ph-grid:light-dark(#dce2e9,#303b4b);--ph-note:light-dark(#c6daea,#38566c);--ph-note-edge:light-dark(#7d9db6,#668ba7);--ph-hit:light-dark(#16815b,#5fdfaa);--ph-line:light-dark(#bf4559,#f18190);background:var(--ph-bg);color:var(--ph-ink);font:14px/1.5 system-ui,sans-serif;border:1px solid var(--ph-grid);border-radius:12px;overflow:hidden;margin:12px 0;}
+#practice-hit-concepts .ph-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;background:var(--ph-panel);flex-wrap:wrap;}
+#practice-hit-concepts .ph-title{font-size:16px;font-weight:600;}
+#practice-hit-concepts .ph-caption{font-size:12px;color:var(--ph-sub);margin-top:3px;}
+#practice-hit-concepts .ph-mode{font-size:12px;padding:4px 9px;border:1px solid var(--ph-grid);border-radius:6px;}
+#practice-hit-concepts .ph-strip{display:flex;gap:20px;align-items:center;padding:10px 18px;font-size:12px;flex-wrap:wrap;color:var(--ph-sub);}
+#practice-hit-concepts .ph-strip strong{font-weight:600;color:var(--ph-ink);}
+#practice-hit-concepts .ph-board{position:relative;height:252px;margin:0 18px;overflow:hidden;border-top:1px solid var(--ph-grid);border-bottom:1px solid var(--ph-grid);}
+#practice-hit-concepts .ph-labels{position:absolute;left:0;top:28px;width:40px;bottom:0;background:var(--ph-bg);z-index:5;}
+#practice-hit-concepts .ph-label{height:32px;display:flex;align-items:center;font-size:12px;color:var(--ph-sub);}
+#practice-hit-concepts .ph-grid{position:absolute;inset:28px 0 0 40px;background-image:linear-gradient(to bottom,var(--ph-grid) 1px,transparent 1px),linear-gradient(to right,var(--ph-grid) 1px,transparent 1px);background-size:100% 32px,44px 100%;}
+#practice-hit-concepts .ph-line{position:absolute;left:92px;top:28px;bottom:0;width:2px;background:var(--ph-line);z-index:3;}
+#practice-hit-concepts .ph-line-name{position:absolute;left:70px;top:3px;font-size:11px;color:var(--ph-sub);}
+#practice-hit-concepts .ph-note{position:absolute;height:22px;box-sizing:border-box;background:var(--ph-note);border:1px solid var(--ph-note-edge);border-radius:4px;display:flex;align-items:center;padding:0 7px;font-size:12px;white-space:nowrap;overflow:hidden;color:var(--ph-ink);}
+#practice-hit-concepts .ph-notes{position:absolute;inset:0;}
+#practice-hit-concepts .ph-fx{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden;}
+#practice-hit-concepts .ph-judge{position:absolute;left:108px;top:70px;z-index:6;pointer-events:none;font-weight:600;font-size:17px;color:var(--ph-hit);text-shadow:0 1px 3px var(--ph-bg);}
+#practice-hit-concepts .ph-combo{display:block;font-size:11px;color:var(--ph-ink);font-weight:500;}
+#practice-hit-concepts .ph-dot{position:absolute;left:89px;width:8px;height:8px;border-radius:50%;background:var(--ph-hit);z-index:6;}
+#practice-hit-concepts .ph-controls{display:flex;gap:8px;flex-wrap:wrap;padding:14px 18px 10px;}
+#practice-hit-concepts .ph-controls button{font:inherit;font-size:13px;padding:8px 12px;border:1px solid var(--ph-grid);border-radius:6px;color:var(--ph-ink);background:var(--ph-panel);cursor:pointer;min-height:38px;}
+#practice-hit-concepts .ph-controls button:first-child{background:var(--ph-ink);color:var(--ph-bg);border-color:var(--ph-ink);}
+#practice-hit-concepts .ph-status{padding:0 18px 16px;min-height:20px;font-size:12px;color:var(--ph-sub);}
+#practice-hit-concepts .ph-ring{position:absolute;border:2px solid var(--ph-hit);border-radius:50%;box-sizing:border-box;}
+#practice-hit-concepts .ph-spark{position:absolute;background:var(--ph-hit);border-radius:3px;}
+#practice-hit-concepts .ph-glow{position:absolute;background:color-mix(in srgb,var(--ph-hit) 18%,transparent);border:2px solid var(--ph-hit);box-sizing:border-box;border-radius:5px;}
+#practice-hit-concepts .ph-pulse{position:absolute;width:6px;background:var(--ph-hit);border-radius:4px;}
+@media(max-width:440px){#practice-hit-concepts .ph-header{padding:12px;}#practice-hit-concepts .ph-board{margin:0 12px;}#practice-hit-concepts .ph-controls{padding:12px;}#practice-hit-concepts .ph-status{padding:0 12px 12px;}#practice-hit-concepts .ph-strip{padding:10px 12px;gap:12px;}#practice-hit-concepts .ph-mode{display:none;}}
+@media(pointer:coarse){#practice-hit-concepts .ph-controls button{min-height:44px;}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('practice-hit-concepts');
+  const descriptions = {
+    ripple: ['작은 파동', '명중 위치에서 얇은 원이 확산', '짧은 파동 · 긴 음은 은은한 중심 빛'],
+    particles: ['짧은 입자', '명중 위치에서 작은 빛 조각이 확산', '짧은 입자 · 긴 음은 간격을 둔 작은 입자'],
+    highlight: ['음표 강조', '맞힌 음표와 판정선의 접점을 강조', '음표 테두리 · 긴 음은 남은 음표를 강조']
+  };
+  const saved = window.openai?.widgetState;
+  const initialDuration = Number(saved?.privateContent?.duration) || 320;
+  const pattern = [
+    {time:0.45,row:4,length:0.38,text:'C4'},
+    {time:1.15,row:3,length:0.38,text:'D4'},
+    {time:1.85,row:2,length:0.38,text:'E4'},
+    {time:2.55,row:1,length:0.38,text:'F4'},
+    {time:3.25,row:2,length:1.5,text:'E4 —'}
+  ];
+  const all = [];
+  function persist(duration) {
+    if (window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{preview:'Practice 명중 이펙트 세 시안'},privateContent:{duration}}).catch(() => {});
+  }
+  root.querySelectorAll('.ph-product').forEach(product => {
+    const kind = product.dataset.kind;
+    const desc = descriptions[kind];
+    product.innerHTML = `<div class="ph-header"><div><div class="ph-title">${desc[0]}</div><div class="ph-caption">${desc[1]}</div></div><span class="ph-mode">Practice · Standard</span></div>
+      <div class="ph-strip"><span>동일 패턴 <strong>C · D · E · F · E—</strong></span><span>모의 판정 <strong>Perfect</strong></span><span>무음 시안</span></div>
+      <div class="ph-board" role="img" aria-label="음표가 왼쪽 판정선을 통과할 때 명중 효과가 표시되는 악보 시안"><div class="ph-grid"></div><div class="ph-line"></div><span class="ph-line-name">판정선</span><div class="ph-notes"></div><div class="ph-labels">${['A4','F4','E4','D4','C4','B3','A3'].map(n=>`<div class="ph-label">${n}</div>`).join('')}</div><div class="ph-fx"></div><div class="ph-dot"></div><div class="ph-judge"><span class="ph-combo">COMBO 3</span>Perfect</div></div>
+      <div class="ph-controls"><button type="button" class="ph-play">5초 비교 재생</button><button type="button" class="ph-hit">명중 한 번</button></div><div class="ph-status" aria-live="polite">${desc[2]}</div>`;
+    const notes = product.querySelector('.ph-notes');
+    const fx = product.querySelector('.ph-fx');
+    const judge = product.querySelector('.ph-judge');
+    const dot = product.querySelector('.ph-dot');
+    const status = product.querySelector('.ph-status');
+    const play = product.querySelector('.ph-play');
+    const opts = {duration:initialDuration};
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const noteEls = pattern.map(n=>{const e=document.createElement('div');e.className='ph-note';e.textContent=n.text;notes.append(e);return e;});
+    let frame = 0, running = false;
+    function pose(t) {
+      pattern.forEach((n,i)=>{const e=noteEls[i];e.style.left=`${92+(n.time-t)*106}px`;e.style.top=`${33+n.row*32}px`;e.style.width=`${Math.max(35,n.length*106)}px`;});
+    }
+    function mark(row,combo) {
+      const y=44+row*32;
+      dot.style.top=`${y-4}px`;
+      judge.style.top=`${Math.max(30,y-54)}px`;
+      judge.querySelector('.ph-combo').textContent=`COMBO ${combo}`;
+      judge.style.opacity='1';
+      return y;
+    }
+    function effect(row,progress,width=40,soft=false) {
+      fx.replaceChildren();
+      const y=44+row*32;
+      const p=Math.max(0,Math.min(1,progress));
+      const opacity=1-p;
+      function add(cls,styles){const el=document.createElement('div');el.className=cls;Object.assign(el.style,styles);fx.append(el);return el;}
+      if(kind==='ripple') {
+        [0,1].forEach(i=>{const radius=(soft?7:10)+(soft?12:29)*p+i*6;add('ph-ring',{left:`${93-radius}px`,top:`${y-radius}px`,width:`${radius*2}px`,height:`${radius*2}px`,opacity:String(opacity*(i?0.35:0.9))});});
+        add('ph-glow',{left:'84px',top:`${y-9}px`,width:'18px',height:'18px',opacity:String(opacity*.5),borderRadius:'50%'});
+      } else if(kind==='particles') {
+        const count=soft?5:10;
+        for(let i=0;i<count;i++){const a=(Math.PI*2*i/count)+.2;const d=8+(soft?20:43)*p;add('ph-spark',{left:`${93+Math.cos(a)*d}px`,top:`${y+Math.sin(a)*d+p*p*9}px`,width:i%2?'7px':'4px',height:'3px',opacity:String(opacity),transform:`rotate(${a}rad)`});}
+        add('ph-ring',{left:`${83-p*12}px`,top:`${y-10-p*12}px`,width:`${20+p*24}px`,height:`${20+p*24}px`,opacity:String(opacity*.5)});
+      } else {
+        add('ph-glow',{left:'90px',top:`${y-14}px`,width:`${Math.max(20,width+4)}px`,height:'28px',opacity:String(.25+.75*opacity)});
+        add('ph-pulse',{left:'90px',top:`${y-21}px`,height:'42px',opacity:String(opacity)});
+      }
+    }
+    function cancel(){cancelAnimationFrame(frame);running=false;play.textContent='5초 비교 재생';}
+    function still(){cancel();pose(1.85);mark(2,3);effect(2,.35);status.textContent=desc[2];}
+    function single(){cancel();pose(1.85);const start=performance.now();mark(2,3);status.textContent='단음 명중 · Perfect';
+      function tick(now){const p=(now-start)/opts.duration;if(p>=1){fx.replaceChildren();return;}effect(2,reduced.matches?.35:p);frame=requestAnimationFrame(tick);}frame=requestAnimationFrame(tick);
+    }
+    function sequence(){
+      if(running){cancel();fx.replaceChildren();status.textContent='미리보기 정지';return;}
+      cancel();running=true;play.textContent='미리보기 정지';status.textContent='짧은 음 4개 → 긴 음 1개';fx.replaceChildren();judge.style.opacity='0';
+      const start=performance.now();
+      function tick(now){
+        const t=(now-start)/1000;pose(t);
+        let idx=-1;pattern.forEach((n,i)=>{if(t>=n.time)idx=i;});
+        fx.replaceChildren();
+        if(idx>=0){const n=pattern[idx],age=t-n.time;const held=idx===4&&age<n.length;const burst=held?age%0.32:age;mark(n.row,idx+1);
+          if(burst<opts.duration/1000&&age<n.length+.15){effect(n.row,reduced.matches?.35:burst/(opts.duration/1000),Math.max(20,(n.length-age)*106),held&&age>.32);}
+          judge.style.opacity=age<n.length+.25?'1':'0';
+        }
+        if(t>=5.2){cancel();fx.replaceChildren();status.textContent='비교 재생 완료 · 다른 시안도 같은 패턴';return;}
+        frame=requestAnimationFrame(tick);
+      }
+      frame=requestAnimationFrame(tick);
+    }
+    play.addEventListener('click',sequence);product.querySelector('.ph-hit').addEventListener('click',single);
+    still();all.push({opts,still,cancel});
+    if(globalThis.Tweak){const tweak=new Tweak({container:product,onChange:()=>{still();persist(opts.duration);}});tweak.addSlider(opts,'duration',{label:'효과 지속 시간',min:160,max:500,step:20,unit:'ms'});}
+  });
+  const panels = [...root.querySelectorAll('.ph-variants > section')];
+  const switches = [...root.querySelectorAll('.ph-switcher button')];
+  function selectVariant(index) {
+    all.forEach(s=>s.still());
+    panels.forEach((panel,i)=>{panel.hidden=i!==index;});
+    switches.forEach((button,i)=>{button.setAttribute('aria-pressed',String(i===index));});
+  }
+  switches.forEach((button,index)=>button.addEventListener('click',()=>selectVariant(index)));
+  window.addEventListener('openai:set_globals',e=>{const d=e.detail?.globals?.widgetState?.privateContent?.duration;if(Number.isFinite(d)){all.forEach(s=>{s.opts.duration=Math.max(160,Math.min(500,d));s.still();});}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)all.forEach(s=>s.cancel());});
+})();
+</script>
