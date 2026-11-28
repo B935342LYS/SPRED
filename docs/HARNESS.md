@@ -430,6 +430,14 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-11-29 Practice 판정 이펙트·Settings·점수 패널 배포 완료
+
+- 사용자 배포 승인에 따라 원본 `SPRED` main `64d0f7e`, 배포 저장소 `spredtest` main `a63b6ea`에 커밋·푸시했다. [GitHub Pages Actions 46162682095](https://github.com/B935342LYS/spredtest/actions/runs/46162682095)의 build/deploy 모두 성공했으며 [공개 사이트](https://b935342lys.github.io/spredtest/) 반영을 확인했다.
+- 최종 효과는 40×21px 우측 그라데이션과 glow의 느린 방사형 불티다. Perfect/Ok는 성공 장식, Bad/Miss는 띠만 표시한다. Settings의 off/simple/glow·offset 즉시 저장, 한영 매뉴얼과 점수 패널 고정 크기·계열별 행 분리를 함께 배포했다. 현재 명세는 `3.13` 15~19절이며 아래 로컬·미배포 기록은 당시 이력이다.
+- 배포본 build·test:game·test:audio·test:youtube 통과, npm audit 취약점 0개. 효과 브라우저 검사 110개와 Settings 4개 화면 폭 검사, 점수 패널 504개 조합 검사를 통과했다. 동기화한 제품 파일 18개와 양쪽 로컬 JS/CSS 산출물은 일치한다.
+- 공개 JS/CSS는 이번 Actions 산출물과 바이트 단위로 일치한다. 로컬/CI JS 파일명 차이는 raw 악보 템플릿의 CRLF/LF 차이이며 이를 정규화하면 전체 일치한다. 공개 사이트에서 Settings 키보드 선택·즉시 저장·새로고침 복원·320/390/1280px 배치, 한영 매뉴얼/이미지 HTTP 200 및 브라우저 예외 없음을 확인했다.
+- 직전 배포는 `0411d26`이다. 되돌릴 경우 배포 저장소의 `a63b6ea`를 revert해 재배포한다. 실제 마이크·YouTube 병행·저사양 성능 전반을 검증한 결과는 아니다. 잇단음 미니 악보는 후속 논의 대상이다.
+
 ### 2026-11-29 Practice 작은 파동·Settings 첫 버전 — 로컬 구현 완료
 
 - 최신 판정 표시 확장: Bad/Miss도 기존 문자 색상의 빛 띠를 표시한다. 두 모드 모두 실패 판정에는 그라데이션만 사용하며 새 불티/밝은 성공 명중점을 붙이지 않는다. 이전 성공 불티는 원래 수명대로 남는다. off·scoreEligible=false 제외는 유지한다. 브라우저 110개 검사 통과. 현재 발생 기준은 `3.13` 18절.
