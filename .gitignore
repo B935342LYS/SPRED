@@ -17,6 +17,7 @@ Thumbs.db
 
 # Large local-only media assets
 *.mp4
+/regression-code/dev/timbre-assets/
 
 # Local-only legacy/reference source folders
 0. 이세계 코드 (legacy)/

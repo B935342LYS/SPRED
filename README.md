@@ -1,6 +1,8 @@
 # 회귀 코드 작업공간
 
-이 저장소는 오타마톤/현악기용 악보 편집기 프로젝트의 작업공간이다. 현재 목표는 Google Sheets + Apps Script 기반의 `이세계 코드`를 참고 구현체로 두고, TypeScript + HTML + CSS 기반 웹 앱 `회귀 코드`로 재구성하는 것이다.
+이 저장소는 오타마톤/현악기용 악보 편집기 `회귀 코드`의 작업공간이다. TypeScript + HTML + CSS 웹 앱을 구현해 GitHub Pages로 배포하고 있으며, Google Sheets + Apps Script 기반의 `이세계 코드`는 참고 구현체로 보존한다.
+
+2026-11-30 현재 VSCO 피아노 음색을 구현하고 사용자 실사용 확인 후 [테스트 사이트](https://b935342lys.github.io/spredtest/)에 배포했다. Tone에서 Piano를 선택하면 레이아웃에 필요한 MP3 샘플을 준비하며, 캐시 재사용·60초 제한·실패 재시도를 지원한다. 최신 검증 범위와 다음 대화 재개점은 [하네스 9절](docs/HARNESS.md#9-current-working-mode)을 우선 확인한다.
 
 ## 디렉터리 구성
 
@@ -27,15 +29,15 @@
 위 두 문서는 현재 separate reference 문서로 유지한다.
 기존 transitional document였던 옛 `1.6`은 `docs/` 기준에서 제외되었고, parser 문서 번호는 `1.5`, `1.6`으로 정리하였다.
 
-## 현재 설계 변경 메모
+## 현재 주요 입력·저장 정책
 
 - `cent_num`은 정수가 아니라 실수로 취급한다.
 - 허용 범위는 `-100` 이상 `100` 이하로 확장한다.
-- 소수점 이하 최대 2자리까지 허용한다.
-- cell `rawText` 길이 제한은 `100`이다.
-- JSON 파일 크기 제한은 `8MB`이다.
+- 소수점 이하 최대 1자리까지 허용한다.
+- cell `rawText` 길이 제한은 `200`, score comment는 `500`이다.
+- Score JSON `8 MiB`와 열 수 `10,000`은 경고 기준이다. 해당 파일 작업·열 확장은 건별 확인 후 초과할 수 있으며, 구조 검증과 localStorage `3 MiB` 제한은 유지한다.
 
-이 변경은 파서/분석기 구현과 문서 재편 시 함께 반영할 예정이며, 아직 일부 참조 문서에는 이전 범위 표기가 남아 있을 수 있다.
+상세 정책과 작업 규칙은 [AGENTS.md](AGENTS.md), 저장 계약은 [1.3 Score JSON 형식](docs/1.3-score-json-format.md)을 따른다.
 
 ## GitHub 공개 기준 정리
 
@@ -48,8 +50,7 @@
 - 대용량 로컬 동영상 자산 (`*.mp4`)
 - `node_modules`, `dist` 등 빌드 산출물
 
-## 다음 작업 후보
+## 다음 작업
 
-- `regression-code/`를 GitHub Pages 배포 가능한 프런트엔드 프로젝트 구조로 확장
-- parser / analyzer 타입 초안을 실제 구현 골격으로 연결
-- `docs/` 기준 문서 링크와 참조 우선순위 유지
+- 피아노의 Firefox/Safari/iOS 동작과 실기기 성능·최대 메모리 검증을 후속 점검한다. 구현·배포 결과는 [3.12 음색 확장 명세](docs/3.12-playback-timbre-spec.md)와 하네스 9절을 따른다.
+- MIDI import와 셋잇단 미니 악보는 별도 후속 작업으로 유지한다.

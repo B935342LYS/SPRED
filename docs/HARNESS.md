@@ -256,10 +256,10 @@ Interpretation rules:
 
 ## 5. Topic Entry Points
 
-Post-exhibition feature specifications (2026-11-28 current work):
+Post-exhibition feature specifications (2026-11-29 current work):
 - `docs/3.11-midi-import-spec.md` — 명세 협의 재개. 6.18 현재 레이아웃 유지 선택 및 없는 음의 확인 후 제외 추가
-- `docs/3.12-playback-timbre-spec.md` — 전체 공통 음색 확장 요구 확정, 피아노 등 제공 방식·목록은 협의 초안
-- `docs/3.13-practice-hit-effect-spec.md` — 100ms·48/24px·glow/simple/off·Settings 즉시 저장. gliss는 기존 Perfect/Ok만 사용. 12절 첫 버전 로컬 구현 결과; 실연 확인·배포 전
+- `docs/3.12-playback-timbre-spec.md` — VSCO·MP3 192 kbps 단일 배포 기준. 20~23절 확정 설계, 24~29절 구현, 30절 사용자 확인·배포 완료 기록
+- `docs/3.13-practice-hit-effect-spec.md` — Practice 효과·Settings 배포 완료. 현재 40×21px 우측 빛 띠·방사형 불티, Bad/Miss는 띠만. 최신 구현/배포 결과는 15~19절
 
 Graduation exhibition / stable maintenance (previous phase):
 - `docs/4.3-exhibition-maintenance-plan.md` — 작업 계획; 구현 완료 명세 아님. 3차 확장 중단, 전시 준비, 트랙 유지·싱크 검토·모바일 가설 검증 재개점
@@ -377,8 +377,8 @@ Appendix:
 
 `extension-plan`
 - `3.11-midi-import-spec.md` — 부분 확정; 2026-11-28 명세 협의 재개. 기존 확정 정책과 6.18 확정 요구를 보존하고 제안은 별도 협의
-- `3.12-playback-timbre-spec.md` — 전체 공통 적용 확정 / 제공 목록·backend·UI·저장 상세 제안
-- `3.13-practice-hit-effect-spec.md` — 이번 이펙트 작업의 task-local 명세. 사용자 요구·구현 기본안·첫 버전 구현 결과를 구분; 로컬 구현 완료
+- `3.12-playback-timbre-spec.md` — 이번 음색 확장의 task-local 명세. 10~21절을 따르며 MP3 채택·구현 단계·기존 backend 재사용 기준과 초기 비교 이력을 구분; 제품 미구현
+- `3.13-practice-hit-effect-spec.md` — 이펙트 유지보수 기준. 사용자 요구·시안 이력·최종 구현/배포 결과를 구분; 2026-11-29 배포 완료
 - `3.0-extendplan-game-mode.md`
 - `3.1-extension-roadmap.md`
 - `3.2-karaoke-game-mode-spec.md`
@@ -429,6 +429,153 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-11-30 피아노 배포 완료
+
+- 사용자가 실사용에서 각 주법 효과·루프·정상 재생을 확인하고 배포를 승인했다.
+- 배포 저장소 `B935342LYS/spredtest` main `4ae394f`에 반영했다. [Pages Actions 46282772549](https://github.com/B935342LYS/spredtest/actions/runs/46282772549)의 build/deploy 성공을 확인했다.
+- 원본·배포본 build와 자산/라이선스 검사 통과. 게시 사이트 Chrome에서 Tone → Piano 선택, 기본 샘플 9개 HTTP 200 로딩, 선택 저장, pageerror 없음 확인. 게시 MP3 23개 SHA-256이 manifest와 일치하며 한영 매뉴얼·출처 고지 HTTP 200을 확인했다.
+- 무손실 원본과 개발용 청감 파일은 배포하지 않았다. 원본 작업공간의 누적 변경은 미커밋 상태로 유지했다. Firefox/Safari/iOS 및 최대 메모리 실측은 별도 후속 검증이다.
+
+### 2026-11-30 피아노 6단계 — Tone UI·선호·전역 준비 잠금 연결
+
+- `Tone`에 `Piano`를 노출했다. `app_timbre_binding.ts`가 확정 source/lease·단일 준비 작업과 전역 loadingSamples를 소유하며, `audio_preferences.ts`가 선호 검증/저장을 담당한다. 기본 sine는 음원 요청이 없고 선택 또는 저장된 피아노 복원에서 준비한다.
+- 재생/preview runtime을 함께 생성한 뒤 성공 시 교체·선호 저장·이전 lease 해제한다. 기존 reset 경로도 확정 source를 전달하며 paused tick/loop를 보존한다. 같은 레이아웃의 셀/트랙 편집은 재준비하지 않는다. 준비 여부는 bank/현재 레이아웃 key를 조회하며 별도 ready 플래그는 없다.
+- 파일/레이아웃 변경은 샘플 준비로 잠금을 인계한다. main setter/Examples 완료 경로의 keepBusy가 이전 작업의 idle 처리를 막는다. 실패 시 잠금은 해제하지만 새 레이아웃에 샘플이 부족하면 Play/preview를 차단한다. Retry 또는 다른 음색 선택으로 복구하며 자동 재시도는 없다. 초기 피아노 복원 실패는 sine를 사용하되 저장 선호를 보존한다.
+- Chrome의 `test:timbre-ui`: 초기 9개 요청·동시 준비 잠금·cache/LRU 재사용·실제 피아노 Play/pause/음색 교체 후 offset 재개·Normal Score 추가 1개·파일 읽기 완료 뒤 잠금 유지·503 복구/재시도·저장 복원 실패·60,001ms 가상 시계 timeout·후보 생성 실패 정리·저장소 거부를 통과했다. Edge도 기본 UI 흐름/파일/복원/timeout 검사를 통과했다. 세부 추가 항목은 Chrome에서 검사했다.
+- build·test:audio·test:youtube·test:game·test:edit-transaction·test:layout 통과. 한영 매뉴얼의 Volume/Tone 안내를 갱신했다. 다음은 7단계 사용자 청취와 남은 브라우저/실기기·성능/메모리 검증이다. 현재 로컬 UI에서 선택 가능하며 커밋·배포하지 않았다. 상세 `3.12` 29절.
+
+### 2026-11-30 피아노 5단계 — scheduler 원본 전달·재개 연결
+
+- `audio_scheduler.ts`의 일반 시작/중간 재개 두 예약 경로 모두 clip 전 queue 원본을 `scheduleEvent`의 세 번째 인수로 전달한다. loop hard clip에도 같은 참조를 유지하며 기존 clip DTO와 oscillator 보간은 변경하지 않았다.
+- `test_sample_scheduler.ts`를 `test:audio`에 연결했다. note/gliss/chain의 원본 객체 동일성·첫 root 유지·감쇠 offset·hard clip·cycle 중복 방지·소진 생략·원본 불변과 controller pause/resume/seek/setLoop를 검사했다. 벽시계 정지 시간이 offset에 포함되지 않음을 확인했다.
+- `test:sample-backend`에 controller→scheduler→실제 Web Audio sample 경로를 추가했다. Chrome/Edge 158에서 세 이벤트의 재개/seek offset, loop 현재/다음 cycle 시작·종료와 중복 방지·노드 회수를 통과했다. 기존 24개 oscillator 회귀도 유지된다.
+- build·test:audio·test:youtube·test:game 통과. 다음은 6단계 앱/UI/선호 연결이다. Piano 선택·저장 복원·전역 loadingSamples·60초 오류 복구·파일/레이아웃 작업의 잠금 연결은 아직 미구현이다. 제품 UI는 oscillator만 사용하며 커밋·배포하지 않았다. 상세 `3.12` 28절.
+
+### 2026-11-30 피아노 4단계 — 공통 backend의 sample source 구현
+
+- `oscillator_backend.ts`에 `createWebAudioBackend`와 oscillator/sample source 분기를 추가했다. 기존 `createOscillatorBackend`는 얇은 wrapper로 유지하고 note/gliss/chain의 출력·주법 연결을 `connectVoice`로 공유한다. `ActiveVoice`가 발음 source와 보조 LFO의 정리를 담당한다.
+- sample은 준비된 lease만 조회하며 원본 이벤트별 rate 경로를 WeakMap으로 재사용한다. 실제 offset부터 시작하고 sample gain을 적용하며 출력 종료를 늘리지 않는다. 자연 소진 시 source와 LFO를 정리한다. lease 소유/해제는 호출자 runtime 책임이다.
+- `AudioBackend.scheduleEvent`에 선택적 원본 sourceContext 계약을 추가했지만 scheduler 호출부 전달은 아직 미구현이다. 다음 5단계에서 일반/재개/hard clip 경로를 연결한다. Piano UI는 계속 미노출이다.
+- `test:sample-backend`를 추가했다. Chrome/Edge 158에서 이전 배포 기준 `137b710` 대비 4파형 × 3이벤트 × 주법 유무 24개 offline 출력 차이 0. synthetic/실제 MP3 note/gliss/chain, 재개 offset·5ms 종료·자연 소진/LFO 회수·256 voice 상한·dispose·미준비 거부를 통과했다. sample gain 비율 검사는 Edge에서 확인했다.
+- build·test:audio·test:youtube·test:game 통과. Firefox/Safari/iOS와 사용자 실청취는 남아 있다. 커밋·배포하지 않았다. 상세는 `3.12` 27절.
+
+### 2026-11-30 피아노 3단계 — 공유 bank·60초 제한 구현
+
+- 사용자 지시로 제품 준비 제한을 120초에서 60초로 줄였다. 최신 계약/현황은 `3.12` 23.3·26절이다. 이후 과거 120초 기록은 이 결정으로 대체한다.
+- `sample_bank.ts`에 공유 fetch/decode Promise·지연 OfflineAudioContext·동시성 3/1·전체 준비 timeout·형식 검증·실패 제거/재시도·소유권 lease·미사용 PCM LRU 32 MiB·dispose를 구현했다. 준비/사용 중 버퍼는 보호하며 실제 decode는 timeout 후에도 슬롯을 유지해 중복 실행을 방지한다.
+- `test:audio`에 bank의 수명·캐시·실패·timeout 검사를 연결했고 build 통과. Chrome/Edge 158에서 실제 3개 MP3의 동시 준비 공유·버퍼 동일성·해제/재준비·dispose와 기존 23개 자산 검사를 통과했다. Firefox/Safari/iOS는 미검증이다.
+- 다음은 4단계 기존 backend의 sample source 확장, 이어 scheduler·앱/UI 연결이다. 아직 Piano 옵션·실제 샘플 발음·busy 해제는 연결 전이다. 커밋·배포하지 않았다.
+
+### 2026-11-30 피아노 2단계 — 샘플 선택·재개 계산 구현
+
+- `sample_bank.ts`에 검증된 manifest 기반 고정 목록, layout note 행만 읽는 준비 집합/음정 키, 준비 후보 내 nearest root 선택을 구현했다. 동률은 낮은 root이며 @p/cent도 현재 집합만 사용한다. 이 파일의 fetch/decode/cache 책임은 아직 미구현이다.
+- `sample_playback_path.ts`에 원본 note/gliss/chain의 고정 샘플·구간별 rate/누적 면적·이진 조회·실제 출력 범위의 재생 계획을 구현했다. hold와 구간 공백은 상수 음정으로 계산하고 vibrato/tremolo는 offset 계산에서 제외한다. 실제 버퍼 길이 이상의 재개는 null로 발음 생략한다.
+- `test:audio`에 전체 MIDI/cent·동률/빈 집합·레이아웃 중복/표시 불변·상하 gliss·hold/chain·clip/소진·수치 적분 비교와 실제 builder 산출물 검사를 연결했다. `test:audio`와 build 통과. manifest를 직접 타입 추론해 중복 catalog를 피하도록 tsconfig에 resolveJsonModule을 추가했다.
+- 사용자 UI·backend·scheduler 계약은 아직 변경하지 않았다. 다음은 3단계 공유 SampleBank의 부족분 fetch/decode·동시성·캐시/소유권·120초 준비 제한 구현이다. UI 잠금/해제는 이후 앱 연결 단계다. 커밋·배포하지 않았다. 상세는 `3.12` 25절.
+
+### 2026-11-29 피아노 구현 착수 — 전체 자산·검사 기반 준비
+
+- 사용자 승인으로 첫 구현 단계에 착수했다. 진입점은 기존 파형 선택 UI의 Piano 선택이며 저장된 피아노 복원도 같은 준비 흐름을 사용한다. UI/runtime 연결은 아직 하지 않았다.
+- `3.12` 23.3에 전체 준비 120초 제한(대기열/본문/decode 포함), timeout 후 잠금 해제·수동 재시도, 늦은 결과 무시, 실제 decode 동시성 유지 조건을 추가했다. 제품 timeout 코드는 로더/앱 연결 단계에서 구현한다. 20.3의 vibrato 포함 적분 문구를 기본 pitch/cent/gliss 면적으로 수정했다.
+- `scripts/prepare-piano-assets.mjs`로 고정 VSCO 원본 23개·MappingChart·고지를 blob 검증하고 MP3를 생성했다. 원본은 ignored `dev/timbre-assets/`, 제품은 `public/audio/vsco-upright/v1/` 및 `public/licenses/vsco-upright/`다. manifest에는 고정 gain·프레임·해시·변환 정보를 기록한다. 제품 manifest는 전체 완료 후 한 번에 교체한다.
+- MP3 전체 8,229,577 bytes / decoded float32 stereo PCM 120,436,768 bytes. 기본 악보는 9개 3,108,129 / 45,482,400 bytes, Normal Score 프리셋은 10개 3,670,537 / 53,722,256 bytes다. PCM 수치는 버퍼 합계이며 앱 peak 메모리가 아니다.
+- `check-piano-assets.mjs`를 build 전/후 연결했다. 누락/해시/고지와 WAV·FLAC·개발용 폴더 배포 혼입을 검사한다. build 통과. Chrome/Edge 158에서 23개 decode 길이·시작 에너지 좌표·중간 offset 재생 검사 통과. Firefox/Safari/iOS, 실제 네트워크 첫 로딩·최대 메모리는 미검증이다. 현 실행 Node는 26.13.1이며 프로젝트 지정 Node 24 환경 검사는 남아 있다.
+- 다음은 20.3의 2단계 레이아웃 샘플 선택·감쇠 위치 계산, 이어 공유 bank·timeout과 기존 backend 연결이다. 제품 Piano 옵션·loadingSamples는 미구현이다. 커밋·배포하지 않았다. 상세 산출물·재실행 절차는 `3.12` 24절을 따른다.
+
+### 2026-11-29 샘플 준비 전역 busy 단순화 — 명세 반영 완료
+
+- 최신 음색 준비 계약은 `3.12` 23절과 `2.2`의 AppBusyState를 따른다. `loadingSamples`를 `loadingScore`와 같은 전역 busy 유니온에 추가하고 기존 입력 잠금으로 편집·음색/악보/레이아웃 변경·재생/Practice를 차단한다.
+- 별도 자산 상태 머신·ready 플래그·준비 중 취소/선택 변경·대상별 세대 카운터를 제외한다. 요청 선택은 지역 값, 준비 여부는 bank 조회, 진행/실패는 기존 busy/status message를 사용한다. 단일 준비 토큰과 기존 playback/preview 종료 검사는 유지한다.
+- 파일 로드에서 준비까지 잠금을 이어가고 최상위 작업만 해제한다. 실패 시 편집/재시도를 복구하지만 불완전한 피아노 재생은 차단한다. bank/source 경계·캐시 기본값·레이아웃 기반 집합·@p 변조·vib/trem 재시작은 유지한다.
+- 문서만 수정했다. 제품 `loadingSamples`와 음색 확장은 미구현이며 다음 착수점은 기존 7단계 중 전체 자산/MP3 검증이다. 빌드·실행 검사·커밋·배포는 하지 않았다.
+
+### 2026-11-29 레이아웃 기반 샘플 준비·주법 재시작 단순화
+
+- 사용자 지시로 준비용 이벤트 음정 순회를 제거하고 레이아웃 전체 note 행에서 샘플 집합을 결정한다. 재생/preview 집합 구분, 셀 편집·트랙·preview 설정 변화에 따른 샘플 재준비도 제외한다. 현재 기준은 `3.12` 22절이다.
+- vib/trem은 재개 시 다시 시작한다. 감쇠 위치는 기본 음정/cent/gliss 경로의 면적으로 계산하고 vibrato 미세변동은 제외하는 근사 기본안이다. 과거 위상 복원·1ms 수치 적분 요구를 제거했다.
+- 사용자 후속 확정: @p도 이벤트 순회/추가 다운로드 없이 현재 레이아웃 준비 집합 내 nearest root를 음정 변환한다. cent 경계에도 같은 규칙을 적용하며 동률이면 낮은 root다. 이전 레이아웃의 LRU 잔여 샘플이나 다운로드 완료 순서는 선택에 영향을 주지 않는다. `3.12` 11.2·14.1·22.3의 선택/검사 기준을 갱신했고 확인 대기는 해소됐다.
+- 문서만 변경했으며 제품 구현/테스트/자산 추가/커밋/배포는 하지 않았다. 음원 자산/MP3·캐시 기본값·기존 backend 재사용은 유지한다.
+
+### 2026-11-29 음색 구현안 단순화 — 명세 반영 완료
+
+- 사용자 요청으로 `3.12` 16·20절의 파일 표와 신규 21절에 기존 backend 확장/재사용 기준을 반영했다. 신규 런타임 TS 파일은 sample_bank·sample_playback_path·app_timbre_binding·audio_preferences 4개를 기준으로 한다. 자산/검사 파일은 별도이며 절대 최소 파일 수 보장은 아니다.
+- 별도 timbre_catalog는 bank에 포함하고 sample_backend/audio_backend_factory는 만들지 않는다. 기존 oscillator_backend 안에서 source 종류를 분기하고 context·출력/gain·voice 수명을 공유한다. 기존 생성 진입점과 oscillator 동작은 보존하며 전역 AudioContext 통합은 제외한다.
+- 실제 코드 대조 결과 vib LFO와 trem gate는 재개 구간에서 원래 위상 보완이 필요하다. sample 최소 길이/hard end·source 자연 소진 정리 및 재생/preview 동시 후보 교체도 확인 대상으로 명시했다. 기존 함수를 그대로 복사해 완료로 보지 않는다.
+- 7단계 순서는 유지하고 4단계에서 oscillator 회귀 확인 후 sample 경로를 추가한다. 다음은 여전히 전체 자산 준비다. 이번은 명세/계획 판단만 수행했고 구현·테스트·커밋·배포는 하지 않았다. 2.3과 개발 로드맵의 재개 안내도 연결한다.
+
+### 2026-11-29 VSCO MP3 배포 기준·구현 계획 수립
+
+- 사용자 청취에서 FLAC/MP3/Opus의 큰 차이가 없음을 확인했고, 호환성 우선 MP3 방향으로 구현 계획을 요청했다. `3.12` 20절에 VSCO dyn2/rr1 23개·MP3 192 kbps CBR/44.1 kHz/stereo 단일 배포, 무손실 원본 보관, 파형 fallback·재시도 및 7단계 계획을 정리했다. 이전 포맷 미결정/청취 대기는 이 결정으로 대체한다.
+- 순서: 자산 검증 → 선택/재개 경로 계산 → 공유 bank → sample backend → scheduler 원본 이벤트 전달 → 앱/Tone/선호/preview → 실연/배포 준비. 1단계가 다음 착수점이다. 현재 재생/preview의 oscillator 직접 생성, 즉시 wave 변경, 잘린 scheduler 이벤트를 실제 코드에서 대조했다.
+- 필요한 샘플만 준비, fetch 3/decode 1, 미사용 PCM 32 MiB, 준비 중 시작 차단·편집 허용과 늦은 preview 생략을 유지한다. 초기 23개 전부 준비 가능성과 전체 메모리 별도 계측을 명시했다.
+- 이번은 문서 계획만 작성했으며 제품 구현/전체 음원 준비/테스트/커밋/배포는 하지 않았다. 제품 기준은 glow 최적화 원본 `137b710` / 공개 배포 `aed2688`을 유지한다.
+
+### 2026-11-29 glow 최적화 실연 확인·배포 완료 / 음색 청취 재개
+
+- 사용자가 지연 소멸을 확인하고 즉시 배포를 요청했다. 원본 main `137b710`, 배포 저장소 main `aed2688`에 제품/검사 3파일을 커밋·푸시했다. [Pages Actions 46208805717](https://github.com/B935342LYS/spredtest/actions/runs/46208805717)의 build/deploy 모두 success다. 아래 로컬 미배포 기록은 이전 상태다.
+- 배포 사본 build·test:game·test:audio·test:youtube 통과. 공개 JS `index-BQ6h6qvr.js`와 CSS `index-BFH_hHNI.css`는 raw 템플릿 줄바꿈 차이 정규화 후 로컬 검증 산출물과 일치한다. 공개 Settings 키보드 선택·3개 화면 폭·저장 복원·한영 매뉴얼과 브라우저 예외 없음도 확인했다. 롤백 기준은 직전 배포 `a63b6ea`다.
+- 현재 다음 작업은 VSCO 손실 압축 사용자 청취다. 로컬 `/dev/timbre-audition/codec.html` HTTP 200 확인, 서버 없는 `codec-portable.html`도 유지한다. 청취본·음색 구현은 이번 제품 배포에 포함하지 않았다. 기존 미커밋 문서/음색 도구를 보존했다.
+
+### 2026-11-29 Practice glow 성능 수정 — 로컬 검증 완료·미배포
+
+- 사용자 요청으로 음색 청취 작업에서 잠시 돌아와 악보 후반 glow 프레임 드랍을 조사했다. 현재 후속 기준은 `3.13` 20절이다. 파티클 만료/48개 제한은 정상이며, 입자별 DOM 읽기·쓰기 교차에 따른 반복 동기 레이아웃과 상태/스크롤 중복 draw를 확인했다.
+- `game_hit_effect.ts`는 화면 값을 한 번 읽어 공유하고 명중 전후 draw를 한 번으로 줄였다. scroll/resize는 RAF에 합친다. `main.ts`는 pitch/점수만 바뀌는 setState에서 위치 갱신을 반복하지 않는다. 외형·수명·발생 빈도·판정/저장 계약은 유지한다.
+- 합성 1,200프레임 비교에서 glow LayoutCount 59,685→1,400, 처리 시간 약 2.1초→0.26초. 실제 연주 FPS가 아니며 시작/후반만의 악화는 재현되지 않았다. build·test:game 및 Settings/117개 표시 검사 통과. 20분 분량의 가상 판정에서도 DOM 49/RAF 1 이하, 마지막 만료 후 모두 회수됐다.
+- 중복 판별 이력은 이벤트별 숫자 기록이며 파티클 잔존과 구분한다. 실제 문제 악보·기기에서 후반 재검증이 남아 있다. 제품 로컬 수정만 완료했고 커밋·배포하지 않았다. 음색의 사용자 청취 대기는 아래 기록대로 유지한다.
+
+### 2026-11-29 손실 압축 청취본 준비 완료 — 사용자 청취 대기
+
+- 기존 `dev/timbre-audition/index.html`에서 `codec.html`로 이동해 동일 VSCO A2~A5의 FLAC / MP3 192 CBR / Ogg Opus 목표 128 VBR을 비교할 수 있다. `codec-portable.html`은 음원·고지를 내장해 직접 열린다. 아래 비교본 미준비 기록은 이전 이력이다.
+- 기존 설치 FFmpeg 8.1로 원본 WAV에서 각각 인코딩했다. 사용자 WAV/FLAC을 보존했고 4개 합계는 FLAC 7,328,717 / MP3 1,675,356 / Opus 1,033,297 bytes다. 설정·해시는 `codec-manifest.json`, 재준비는 `prepare-codecs.mjs`에 기록했다.
+- FLAC 기준 동일 gain, 개별/순차/역순/두 형식 재생, 기존 6주법과 ±2반음/±1옥타브 이동을 제공한다. Chrome 12파일 decode·72개 주법 출력·정지/순서·4개 화면 폭·오프라인 실행, 기존 악기 비교 48개 출력 및 정식 build 통과.
+- 다음은 사용자 청취 후 포맷/bitrate 후보를 좁히고 대상 브라우저·padding/재개 좌표를 검증하는 단계다. 포맷 채택·전체 23개 준비·제품 구현·커밋·배포는 하지 않았다. 이후 아래 인수인계의 유지 결정과 `3.12` 10~19절을 따른다.
+
+### 다음 대화 재개점 — 2026-11-29 음색 배포 포맷 비교 대기
+
+아래 날짜별 기록은 이력이다. 현재 작업은 Practice 배포 이후의 **VSCO 피아노 음색 확장 명세/청취 비교**이며 제품 구현은 아직 시작하지 않았다. 먼저 [3.12](3.12-playback-timbre-spec.md)의 10절 확정 범위·18절 재개점·19절 손실 압축 검토를 읽는다.
+
+**그대로 이어받을 결정**
+
+- VSCO 2 CE Upright Piano 채택, CC0. dyn2/rr1 23개로 A0~C8을 매핑한다. 사용자가 언급한 36개는 향후 규모 가정이며 실제 채택 세트를 늘린 결정은 아니다.
+- 기존 파형 유지, 악보 전체/편집 미리듣기 공통 음색, 모든 기존 주법 지원, 피아노 자연 감쇠 유지.
+- 최초 sine·선택 저장, 정지/일시정지에서만 변경, 감쇠 위치를 보존한 pause/seek 재개, 현재 악보/미리듣기에 필요한 샘플만 준비.
+- 배포 포맷은 FLAC으로 확정된 상태가 아니다. 무손실 원본을 유지하면서 MP3/Opus와 용량·주법 청감·브라우저 호환성을 비교한다. MP3 192 kbps / Ogg Opus 128 kbps는 다음 비교 권장안이며 채택 완료가 아니다.
+
+**준비된 파일과 검사 범위**
+
+- `regression-code/dev/timbre-audition/`의 README·manifest·원본 고지·청취 페이지. 현재 UI는 VSCO 대 Salamander 비교용이며 codec 간 비교 UI는 아직 없다.
+- `samples/`에는 VSCO A2/A3/A4/A5 WAV 4개와 사용자가 만든 같은 이름의 FLAC 4개, Salamander 원본 FLAC 4개가 있다. MP3/Opus는 없다. VSCO 4개는 18.40→7.33 MB(60.18% 감소), 원본 rate/bit depth/channels/길이 및 디코딩 PCM 전체 일치를 검증했다.
+- `portable.html`은 FLAC 8개와 고지를 내장한 약 18.08 MB의 오프라인 청취본이다. 파일 직접 열기가 가능하다. 로컬 서버는 세션 간 유지된다고 가정하지 않는다. `regression-code/`에서 `npm.cmd run dev -- --port 5197 --strictPort`, URL `/dev/timbre-audition/`. 포트가 사용 중이면 기존 서버를 먼저 확인한다.
+- `prepare.mjs`는 검증된 수동 VSCO FLAC이 있어야 portable을 다시 만든다. 음원과 portable은 해당 폴더 `.gitignore`로 추적 제외되므로 다른 checkout에 자동 복원되지 않는다. 사용자 변환본을 삭제하거나 덮어쓰지 않는다.
+- 이전 검사: 원본/FLAC PCM 동일성, 48개 오디오 출력 조합, A/B/B/A·정지·4개 화면 폭·오프라인 실행 및 정식 build 통과. 손실 압축 청감·decode/padding·재개 위치·Safari/iOS 검증을 마친 것은 아니다. 임시 검사 스크립트/JSON은 `.agents/tmp/`에 있으며 참고용 로컬 산출물이다.
+
+**다음 작업 순서**
+
+1. 현재 4개 WAV/FLAC과 새로 추가된 압축 파일 유무를 확인한다. 사용자는 변환 프로그램을 보유하지만 제품명/설정은 아직 확인하지 않았다. ffmpeg/opusenc 등을 설치하거나 손실 변환한 상태로 가정하지 않는다.
+2. 무손실 원본에서 각각 MP3 192 kbps와 Ogg Opus 목표 128 kbps를 만드는 비교안을 구체화한다. 인코더/버전/설정/실제 용량을 기록하고, 동일 VSCO 음원에서 codec만 바뀌도록 청취본을 확장한다. 다른 손실 파일을 다시 손실 변환하지 않는다.
+3. 같은 음량의 기본음·주법·감쇠·음정 변조 청취와 실제 Web Audio decode/타건 시작점/padding/seek 위치를 확인한 후 사용자와 배포 포맷/bitrate/fallback을 정한다. 필요 샘플 로딩과 PCM 캐시는 손실 압축 여부와 무관하게 유지한다.
+4. 그 뒤 나머지 19개 자산 준비·전수 검증 → 순수 발음 계획 → bank/backend → scheduler → 앱 연결 → 청취/배포 검증 순서로 진행한다. MIDI import 전체 구현이나 셋잇단 미니 악보로 자동 전환하지 않는다.
+
+**Git/배포 상태**
+
+- 원본 main HEAD `488af02`, 제품 구현 커밋 `64d0f7e`. 음색 관련 문서 변경과 `dev/timbre-audition/` 청취 도구는 현재 미커밋이다. 이 인수인계 갱신도 커밋/푸시하지 않는다.
+- 공개 배포는 `spredtest` main `a63b6ea`(Practice 효과·Settings·점수 패널)이며 배포 작업 트리는 clean이다. 음색은 미배포다. 사용자 요청에 따른 다음 대화 재개를 기다린다.
+
+### 2026-11-29 VSCO FLAC 채택·상세 구현 명세 정리
+
+- 최신 후속: 사용자 요청으로 배포 포맷을 MP3/Opus까지 재검토한다. VSCO와 사용자 흐름 4건은 유지하며, 다음 단계는 현재 4개 음원의 FLAC / MP3 192 kbps / Ogg Opus 128 kbps 비교다. 23개 전체 추가 준비는 포맷 선정 뒤 진행한다. 36개는 향후 규모 가정이며 현재 23개 세트를 바꾼 결정이 아니다. 원음/주법·decode 지원·padding과 재개 위치 검증은 `3.12` 19절을 따른다. 손실 인코딩/제품 구현은 아직 하지 않았다.
+- 사용자가 VSCO 2 CE Upright Piano FLAC을 첫 음색으로 채택했다. dyn2/rr1 23개로 A0~C8을 매핑하고, 기존 파형·악보 전체 공통 음색·모든 주법·피아노 자연 감쇠를 유지한다. 현재 변환/검증 완료 자산은 A2~A5 4개이며 나머지 19개는 준비 전이다.
+- 사용자 답변 4건 확정: 최초 sine·선택 저장, pause/seek 시 진행된 감쇠 위치에서 재개, 정지/일시정지에서만 음색 변경, 현재 악보/편집 미리듣기에 필요한 샘플만 준비. 자세한 계약·파일/함수 책임·실패/캐시/검증 순서는 `3.12` 10~18절이다.
+- 구현 경계는 audio backend/scheduler 내부 계약·app 재생/preview/UI·선호 저장·정적 자산이다. 원본 schedule event를 sourceContext로 전달하여 샘플 위치를 계산하고 parser/analyzer/ScoreFile은 유지한다. 기존 oscillator의 Hz 선형 재생과 scheduler의 MIDI 선형 중간 진입 차이는 `3.12` 13.3절에 기록했으며 oscillator 보간 교정은 별도 범위다.
+- 상세 명세 정리 시점에는 제품 구현/자산 추가 다운로드/커밋/배포를 하지 않았다. 후속 결정으로 현재는 4개 샘플의 손실 압축 비교가 우선이며, 포맷 선정 뒤 23개 전수 준비 → 순수 발음 계획 → bank/backend → scheduler → 앱 → 청취/배포 준비 순서로 진행한다. 공개 배포는 `a63b6ea`를 유지한다.
+
+### 2026-11-29 샘플 음색 확장 논의·피아노 후보 청취 준비
+
+- 후속: 사용자 VSCO 선호 및 수동 WAV→FLAC 변환본 4개 확인. 18.40→7.33 MB(60.18% 감소), 44.1 kHz·24-bit·스테레오·길이 보존과 디코딩 PCM 전체 일치를 검증했다. 청취본/portable은 VSCO FLAC을 재생하며 원본 WAV는 보존한다. 변환본 해시·출처와 재준비 규칙은 `3.12` 9.1절 및 청취본 README를 따른다.
+- 사용자 선택: PeriodicWave 대신 샘플 기반 음색, 악기별 물리적 제한과 무관한 공통 주법 지원, 피아노의 자연 감쇠 유지. 다음은 두 후보 기본음/주법의 비교 청취 후 자산 선정이다. 악보 전체 공통 음색 범위를 유지하며 셋잇단 미니 악보는 후속 논의로 둔다.
+- `regression-code/dev/timbre-audition/`에 VSCO 업라이트(CC0) / Salamander 그랜드(CC BY 3.0)의 같은 A2~A5 음을 비교하는 로컬 페이지를 준비했다. 6개 모드·2/4마디·템포·고정 음량 보정·A/B/B/A·정지 지원. `prepare.mjs`로 음원/고지를 검증하고 서버 없이 여는 `portable.html`을 생성한다. 실제 음원 8개는 로컬에만 두며 제품 코드·배포본·의존성을 변경하지 않았다.
+- Chrome에서 48개 오디오 렌더·음역/주법·예약/정지·4개 화면 폭·오프라인 실행을 검증했다. 감쇠의 청감과 최종 후보는 사용자 확인 대기다. 상세 확정 요구와 출처·검증 한계는 `3.12` 9절 및 청취본 README를 따른다. 공개 배포는 아래 `a63b6ea`를 유지한다.
 
 ### 2026-11-29 Practice 판정 이펙트·Settings·점수 패널 배포 완료
 

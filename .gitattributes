@@ -8,3 +8,6 @@
 *.docx binary
 *.zip binary
 *.mp4 binary
+*.mp3 binary
+# Keep upstream notice bytes identical to the recorded source hashes.
+regression-code/public/licenses/vsco-upright/vsco-*.txt -text
