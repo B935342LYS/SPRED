@@ -430,6 +430,13 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-11-30 잇단음 팝업 편집 — 명세 초안과 UI 시안
+
+- 새 협의 진입점은 [3.14 잇단음 팝업 편집 명세](3.14-tuplet-popup-editor-spec.md). 제품 구현 기준으로 확정하기 전의 요구·제안·미결정을 구분한다.
+- 사용자 요구: 1열 1슬롯, Tuplet On/Off·plets 숫자 입력(2~20)·팝업 열기·Extend, 기존 슬롯 7개/드롭다운/Finalize/안내문 제거. 악보 중앙 모달과 Apply/Cancel, 배경 어둡게·조작 잠금, 동일 행 레이아웃·divNum열. 일반 200자/잇단음 600자로 완화할 계획이며 제품 제한은 아직 변경하지 않았다.
+- `regression-code/dev/tuplet-popup-preview.html`에 독립 시안을 작성했다. 기본 템플릿 레이아웃을 본 악보와 미니 악보에 공유한다. 실제 parser/renderer/audio/이력 연결이나 배포는 하지 않았다.
+- 협의 필요: Apply의 실제 배치 시점, 기존 그룹 재열기, 팝업 내 주법 도구, 분할 감소·초안 보존, 20초과 기존 파일 처리. Tuplet On의 Hold→`/&`는 본 악보 한정으로 검토하고 팝업 Hold는 `-`를 유지한다.
+
 ### 2026-11-30 피아노 배포 완료
 
 - 사용자가 실사용에서 각 주법 효과·루프·정상 재생을 확인하고 배포를 승인했다.
