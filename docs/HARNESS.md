@@ -430,6 +430,42 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-05 이펙트 레이어 분리 및 시각 개선 배포
+
+- 사용자가 Canvas 전환의 부드러운 동작과 Screen 합성 결과를 확인하고 개발·배포 저장소 커밋 및 배포를 승인했다. 두 저장소 커밋 제목은 `이펙트 레이어 분리 및 시각 개선`이다.
+- 배포 main `dead7f0`, [Pages Actions 47488719802](https://github.com/B935342LYS/spredtest/actions/runs/47488719802) 성공. 개발·배포 build 통과 및 로컬 산출물 일치. 게시 CSS `index-Cp0RqPwF.css` 바이트 일치, Chrome의 score-viewer 직속 Canvas 1개·screen 합성·pointer-events none·pageerror 없음을 확인했다.
+- 이펙트 제품 코드·관련 검사·문서를 커밋한다. 개발 작업공간의 잇단음 시안과 이전 작업의 별도 미커밋 변경은 보존했다. 아래 이펙트 미배포 설명은 구현 당시 기록이다.
+
+### 2026-12-05 Practice 이펙트의 좁은 고정 Canvas 전환
+
+- 사용자 실사용에서 버벅임 해소와 부드러운 동작을 확인했다. 후속으로 밝은 노트 위에서 반투명 효과가 어둡게 섞이는 현상을 보고해 효과 overlay에만 `mix-blend-mode: screen`을 적용했다. Canvas 크기·수명·캐시·루프는 유지한다. Chrome 픽셀 검사에서 밝은 배경 RGB(220,230,255) 위 반투명 녹색의 기존 합성 (171,240,209)이 screen (225,240,255)로 바뀌어 어두워짐이 없어짐을 확인했다. build 통과. 합성 방식 변경 후 실연과 배포는 아직 하지 않았다.
+- 사용자 요청으로 효과 overlay를 스크롤 stage에서 score-viewer의 독립 레이어로 옮겼다. 최대 불티 이동 거리·크기·번짐·여유분으로 폭 73 CSS px를 계산하고 높이는 scoreArea.clientHeight에 맞춘다. DPR backing을 사용하며 scrollbar를 덮지 않는다.
+- DOM 입자 48개+띠 1개를 Canvas 1개로 교체했다. 스크롤/ResizeObserver/줌 변경 때 viewport를 갱신하고 평소 RAF에서는 캐시된 음정 좌표·viewport를 사용한다. 가로 스크롤은 화면 기준 X에 영향을 주지 않으며 세로는 음정 행에 맞춰 보정한다. 프레임 중 glow blur 대신 색상/모양/DPR별 sprite를 재사용한다.
+- 입자 수명·속도·방향·48개 상한·중복 억제·성공/실패·off/simple/glow 규칙은 유지한다. 불티 지름은 캐시를 위해 기존 1.5~3.5px 범위에서 0.5px 단위로 표현한다. 판정/점수/오디오 변경 없음. 아직 배포하지 않았다.
+- build·test:game, Chrome/Edge Settings+Canvas 검증과 Chrome DPR 2 검사를 수행했다. 제어 시계의 20분 분량 합성 성공에서 수명 정리·Canvas 1개·RAF 1개·스크롤/레이아웃 추적·취소/모드 경계 등을 확인했다. 실제 마이크 실연/FPS·Firefox/Safari는 미검증이다.
+- 비교: 동일한 200,000px stage/800×400 viewport, 60Hz 가상 프레임·10Hz 명중·매 프레임 후반 가로 스크롤, 워밍업 120 뒤 1,200프레임, 실행 순서 교대 4회. DOM 174.8~179.8ms, Canvas 55.4~66.9ms. JS+강제 레이아웃 벽시계 비용이며 GPU paint/실제 FPS 수치가 아니다. `.agents/tmp/compare-hit-canvas.cjs`, `hit-canvas-comparison.json`에 로컬 비교 기록. 상세 `3.13` 22절.
+
+### 2026-12-04 Trim 삭제 셀 사전 안내
+
+- 사용자 승인 후 배포 저장소 main `ebd8323`에 배포했다. [Pages Actions 47328203420](https://github.com/B935342LYS/spredtest/actions/runs/47328203420) 성공 및 배포본 build 통과. 게시 Chrome에서 전역/트랙 셀 2개 안내, 취소 후 동일 안내 유지, 승인 후 삭제, 이후 빈 영역의 기존 확인 문구, pageerror 없음까지 확인했다. 아래 미배포 기록은 구현 당시 상태다.
+- Trim Right의 기존 확인창에 삭제될 저장 셀의 전체 수와 행별 수를 추가했다. 모든 트랙(비활성 포함)과 전역 셀을 대상으로 `col >= 다음 columnCount`를 집계한다. 삭제 0개는 기존 문구를 유지하며 취소 시 변경하지 않는다.
+- `app/cell_deletion.ts`로 레이아웃의 집계·행 정보 포맷을 추출해 Trim과 공유한다. 레이아웃은 기존처럼 트랙 셀만 검사하며 기존 안내 형식을 유지한다. parser/analyzer/audio 및 실제 Trim 삭제·이력 초기화 동작은 변경하지 않았다.
+- build 및 test:layout 통과. 추가 검사는 경계 전/후 셀, 모든 트랙·전역 셀, 안내와 실제 삭제 수 일치, 집계의 원본 불변, 빈 영역 Trim을 포함한다. 로컬 구현이며 커밋·배포하지 않았다.
+
+### 2026-12-03 Practice 집계 숫자 Arial 적용·배포
+
+- 사용자 수정 CSS를 검토하고 `Arial Bold, Arial` 중복 family 지정은 `Arial, sans-serif` + `font-weight: 700`으로 정리했다. `playback.css`의 실시간 집계와 `practice-dialog.css`의 결과 숫자에 적용했으며 크기·캡슐 배치·tabular-nums는 유지한다.
+- 원본·배포본 build 통과. Chrome에서 computed style과 상세 캡슐 28px 숫자 영역 내 `8888`(22.25px) 수용을 확인했다.
+- 배포 저장소 main `c962fbb`, [Pages Actions 47043976978](https://github.com/B935342LYS/spredtest/actions/runs/47043976978) 성공. 게시 CSS `index-DMppKhHO.css`가 로컬 산출물과 일치함을 확인했다. 배포에는 CSS 두 파일만 반영했으며 잇단음 명세/시안은 포함하지 않았다.
+
+### 2026-12-01 잇단음 팝업 편집 — 공유 Edit 도구와 확정 미리보기
+
+- 후속 결정: 패널 미리보기는 슬롯 수와 무관하게 고정 폭에 전체를 맞춘다. 기존 가로 스크롤 제안을 폐기하고 시안에 잠정 240px/슬롯 균등 축소를 반영했다. 높이는 유지하며 좁은 부모 영역에서는 폭을 줄인다. 확대 미리보기는 비용 검토만 했고 구현하지 않았다. 상세 `3.14` 3.1절.
+- `3.14`와 독립 HTML 시안을 갱신했다. 사용자 확정: 팝업 내부 더블클릭 Hold는 `-`, 팝업 밖 Tuplet On은 `/&`. 기존 Edit 도구를 활성화해 미니 악보에 적용한다. Apply는 초안 확정이며 본 악보 클릭으로 배치한다.
+- 기존 슬롯 입력칸 위치에 y좌표를 평탄화한 확정 잇단음 미리보기를 추가했다. Apply 시 갱신하고 Cancel은 이전 미리보기를 보존한다. 시안은 사각형·Hold·빈 슬롯만 표현하며 전체 주법 도형과 실제 악보 배치는 아직 제품에 연결하지 않았다.
+- 기존 전면 모달/포커스 가두기 제안을 폐기했다. 본 악보만 딤·입력 차단하고 외부 공유 도구를 사용한다. 팝업 중 On/Off·plets·Extend 잠금, 설정 변경의 적용 시점과 Cancel 시 도구 설정 유지 등은 제안 사항으로 기록했다.
+- 제품 코드·배포본은 변경하지 않았다. 다음 협의는 기존 그룹에서 초안 가져오기, plets와 확정본 개수 불일치 시 배치 정책, 주법 도형의 평탄화 범위다.
+
 ### 2026-11-30 잇단음 팝업 편집 — 명세 초안과 UI 시안
 
 - 새 협의 진입점은 [3.14 잇단음 팝업 편집 명세](3.14-tuplet-popup-editor-spec.md). 제품 구현 기준으로 확정하기 전의 요구·제안·미결정을 구분한다.
