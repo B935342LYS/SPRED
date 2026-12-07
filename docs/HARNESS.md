@@ -175,7 +175,7 @@ Code commentary guide:
 `docs/implementation-memo/` : `memo`
 `regression-code/` : `active`
 - stable SPRED implementation root for `B935342LYS/SPRED`
-- current product baseline: `b73dda6 ScoreFile 명세구현 구멍 메우기`, followed by the 2026-10-30 pre-MIDI stabilization checkpoint; see section 9 for deployment and verification
+- current source baseline: `cf5e7fd 일괄 반영` (2026-12-06 로컬 확인); 배포 사본은 `dead7f0`. 구현·배포·검증 범위는 section 9의 최신 체크포인트를 따른다.
 
 `regression-code-extend/` : `local-extension-copy`
 - local-only working copy for higher-risk third-extension experiments such as MIDI import
@@ -256,10 +256,11 @@ Interpretation rules:
 
 ## 5. Topic Entry Points
 
-Post-exhibition feature specifications (2026-11-29 current work):
+Post-exhibition feature specifications (2026-12-06 current work):
+- `docs/3.14-tuplet-popup-editor-spec.md` — 현재 다음 작업. 독립 UI 시안·요구 협의 단계이며 제품 팝업/600자 제한은 미구현
 - `docs/3.11-midi-import-spec.md` — 명세 협의 재개. 6.18 현재 레이아웃 유지 선택 및 없는 음의 확인 후 제외 추가
 - `docs/3.12-playback-timbre-spec.md` — VSCO·MP3 192 kbps 단일 배포 기준. 20~23절 확정 설계, 24~29절 구현, 30절 사용자 확인·배포 완료 기록
-- `docs/3.13-practice-hit-effect-spec.md` — Practice 효과·Settings 배포 완료. 현재 40×21px 우측 빛 띠·방사형 불티, Bad/Miss는 띠만. 최신 구현/배포 결과는 15~19절
+- `docs/3.13-practice-hit-effect-spec.md` — Practice 효과·Settings 배포 완료. 40×21px 띠·방사형 불티를 폭 73px 고정 Canvas와 sprite 캐시로 표시하고 Screen 합성. 최신 구현/배포 결과는 22~24절
 
 Graduation exhibition / stable maintenance (previous phase):
 - `docs/4.3-exhibition-maintenance-plan.md` — 작업 계획; 구현 완료 명세 아님. 3차 확장 중단, 전시 준비, 트랙 유지·싱크 검토·모바일 가설 검증 재개점
@@ -377,8 +378,9 @@ Appendix:
 
 `extension-plan`
 - `3.11-midi-import-spec.md` — 부분 확정; 2026-11-28 명세 협의 재개. 기존 확정 정책과 6.18 확정 요구를 보존하고 제안은 별도 협의
-- `3.12-playback-timbre-spec.md` — 이번 음색 확장의 task-local 명세. 10~21절을 따르며 MP3 채택·구현 단계·기존 backend 재사용 기준과 초기 비교 이력을 구분; 제품 미구현
-- `3.13-practice-hit-effect-spec.md` — 이펙트 유지보수 기준. 사용자 요구·시안 이력·최종 구현/배포 결과를 구분; 2026-11-29 배포 완료
+- `3.12-playback-timbre-spec.md` — 음색 확장의 task-local 명세. 10~23절 설계·24~30절 구현/배포 기록. Piano 제품 구현·2026-11-30 배포 완료; 초기 비교 이력과 구분
+- `3.13-practice-hit-effect-spec.md` — 이펙트 유지보수 기준. 사용자 요구·시안 이력과 22~24절 고정 Canvas·Screen 합성·2026-12-05 배포 결과를 구분
+- `3.14-tuplet-popup-editor-spec.md` — 잇단음 팝업 요구·시안 협의 초안. 확정 요구와 제안을 구분하며 기존 제품 입력 규칙을 아직 대체하지 않음
 - `3.0-extendplan-game-mode.md`
 - `3.1-extension-roadmap.md`
 - `3.2-karaoke-game-mode-spec.md`
@@ -430,11 +432,31 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-08 테스터 확장판 최소 이식 명세 — 검토 중
+
+- 현재 검토 문서는 [3.15 Hold 구간 입력 및 고정 오타마톤풍 음색](3.15-hold-range-and-otamatone-timbre-spec.md)이다. 사용자 확정 범위는 시작·끝 지정 Hold와 고정 음색 하나이며, 보컬·입 벌림·세부 음색 설정·패널 접기·연필·마디 단위 추가는 제외한다.
+- 문서 후반에 추가 모듈·함수·기존 연결 지점과 검증 계획을 정리했다. `- / ~` 재사용, 시작 셀 제한, 기존 음 축소 제외 등 세부 규칙은 제안이며 최종 파형은 청취 선정 전이다. 제품 코드는 미구현이다.
+- `3.15`는 task-local 검토 초안이며 기존 active 명세를 대체하지 않는다. `3.14` 잇단음 팝업 계획은 별도로 유지한다. 아래 12월 6일의 다음 작업 표기는 당시 체크포인트로 읽는다.
+
+### 2026-12-06 코드·문서 대조 체크포인트 — 다음 대화 재개 기준
+
+이 항목을 이전 작업 당시의 미구현·미배포 표기보다 우선한다.
+
+- **소스와 배포:** 로컬 개발 HEAD는 `cf5e7fd 일괄 반영`, 배포 사본 HEAD는 `dead7f0 이펙트 레이어 분리 및 시각 개선`이다. 이펙트 개발 커밋은 `432236b`이며 이후 `cf5e7fd`에 Arial·Trim 공용 집계 모듈·검사와 잇단음 명세/시안을 반영했다. 최신 배포 성공은 12월 5일 기록을 따른다. [게시 사이트](https://b935342lys.github.io/spredtest/), [Pages 성공 기록](https://github.com/B935342LYS/spredtest/actions/runs/47488719802). 이번에는 로컬 Git/코드를 대조했으며 원격 배포를 새로 검증하지 않았다.
+- **완료한 제품 작업:** Piano 음색, Practice 집계 Arial 700, Trim 전 삭제 셀 집계 안내, Practice 이펙트의 폭 73px 고정 Canvas·sprite 캐시·Screen 합성까지 배포했다. 이펙트는 사용자가 버벅임 해소와 합성 개선 결과를 확인했으며 현재 상태를 유지한다. 세부 변경·검증 한계는 아래 날짜별 기록과 `3.13` 22~24절을 따른다.
+- **오디오 논의 종결:** 동일 음정 중복 보정과 화음 감쇠는 사용자 확인 후 유지했다. DEFAULT_MASTER_VOLUME 0.7은 기본값이고 최대 상한은 1이다. UI 초기값 70, master gain은 볼륨의 제곱이며 클릭 미리듣기에는 별도 0.65 배율이 있다. 이 확인 과정에서 오디오를 수정하지 않았다.
+- **다음 작업:** [3.14 잇단음 팝업 편집 명세](3.14-tuplet-popup-editor-spec.md)의 남은 설계를 협의한다. 제품 구현은 아직 시작하지 않았다. 시안은 `regression-code/dev/tuplet-popup-preview.html`, 개발 서버 실행 후 `/dev/tuplet-popup-preview.html`에서 확인한다. 이전 대화의 개발 서버가 계속 실행 중이라고 가정하지 않는다.
+- **잇단음 확정 사항:** 1열당 슬롯 문자열 하나, On/Off·2~20 plets 숫자 입력·Open editor·Extend. 기존 7개 슬롯 입력·Insert Mode 드롭다운·Finalize·작은 안내문 제거. 본 악보 행 레이아웃 공유, 기존 Edit 도구를 미니 악보에 적용, Apply로 초안 확정 후 본 악보 클릭 배치. 내부 Hold는 `-`, 팝업 밖 Tuplet On은 `/&`. 일반 200자/잇단음 머리 600자 계획. 미리보기는 y좌표 차이를 생략하고 고정 폭(시안 240px)에 전체 슬롯을 축소하며 가로 스크롤하지 않는다. 확대 기능은 검토만 했고 구현하지 않는다.
+- **잇단음 미결정:** 기존 잇단음에서 초안 가져오는 진입 방식, plets와 확정본 개수 불일치 시 배치 정책, 팝업 중 On/Off·plets·Extend 잠금, Cancel 시 공유 도구 설정 처리, 주법/gliss 도형의 평탄화, 여러 현·전역 행 표시, 20초과 기존 파일과 슬롯당 30자 제한 처리. 제안을 사용자 확정으로 간주하지 않는다.
+- **현재 제품과 계획의 경계:** `index.html`은 2~7 plets 선택·7개 슬롯(`maxlength=30`)·Insert Mode·Finalize Value를 유지한다. `score_limits.ts`와 `edit_tuplet.ts`의 머리 문자열 상한도 200자다. 2~20 팝업·600자는 신규 계획이며 기존 제품 사양으로 기록하지 않는다.
+- **작업공간 보존:** 이번 갱신 시작 시 개발 working tree 변경은 `docs/HARNESS.md` 하나였고 배포 사본은 clean이었다. 잇단음 명세/시안과 Arial·Trim 변경은 `cf5e7fd`에 포함되어 있다. `src/app/cell_deletion.ts`는 추적 중인 제품 필수 모듈이다. 배포 사본의 설정/CI 차이와 시안 포함 여부는 별개이므로 두 저장소 전체가 같다고 가정하지 않는다.
+- **이번 갱신:** 하네스·로드맵·음색/이펙트/잇단음 작업 문서의 현황을 코드와 대조했다. 과거 날짜별 검증 기록은 보존하며 이번에 build/테스트·커밋·배포를 수행한 것으로 해석하지 않는다.
+
 ### 2026-12-05 이펙트 레이어 분리 및 시각 개선 배포
 
 - 사용자가 Canvas 전환의 부드러운 동작과 Screen 합성 결과를 확인하고 개발·배포 저장소 커밋 및 배포를 승인했다. 두 저장소 커밋 제목은 `이펙트 레이어 분리 및 시각 개선`이다.
 - 배포 main `dead7f0`, [Pages Actions 47488719802](https://github.com/B935342LYS/spredtest/actions/runs/47488719802) 성공. 개발·배포 build 통과 및 로컬 산출물 일치. 게시 CSS `index-Cp0RqPwF.css` 바이트 일치, Chrome의 score-viewer 직속 Canvas 1개·screen 합성·pointer-events none·pageerror 없음을 확인했다.
-- 이펙트 제품 코드·관련 검사·문서를 커밋한다. 개발 작업공간의 잇단음 시안과 이전 작업의 별도 미커밋 변경은 보존했다. 아래 이펙트 미배포 설명은 구현 당시 기록이다.
+- 이펙트 제품 코드·관련 검사·문서는 개발 main `432236b`에 커밋·푸시했다. 개발 작업공간의 잇단음 시안과 이전 작업의 별도 미커밋 변경은 보존했다. 아래 이펙트 미배포 설명은 구현 당시 기록이다.
 
 ### 2026-12-05 Practice 이펙트의 좁은 고정 Canvas 전환
 
@@ -2623,9 +2645,9 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 10. Current Progress Summary
 
-2026-11-28 재개 안내: 졸업전시 종료 후 세 기능 명세를 작성했다. 현재 작업은 9절의 11월 28일 기록을 우선하고, 제품 최신 배포는 11월 22일 기록을 따른다. 아래 11월 2일 요약의 배포 번호·중단·다음 작업은 당시 상태다.
+2026-12-06 현재 요약: 제품은 악보 편집·재생·Practice 등의 기존 기능에 Piano, Trim 삭제 셀 안내, Practice 집계 Arial 및 고정 Canvas 이펙트까지 구현·배포된 상태다. 현재 다음 작업은 `3.14` 잇단음 팝업의 남은 설계 협의이며 제품 구현은 미착수다. 소스 `cf5e7fd` / 배포 사본 `dead7f0` 및 검증 한계는 9절 최신 체크포인트를 따른다. 아래 11월 2일 요약과 초기 진행 목록은 당시 이력이며 현재 재개 지시가 아니다.
 
-### 현재 요약 — 2026-11-02
+### 과거 상태 요약 — 2026-11-02
 
 - **제품:** 악보 로드·검증·파싱·분석, Canvas 렌더링, Web Audio 재생, 편집/범위 선택/Undo·Redo, 레이아웃·트랙, YouTube 동기화, Practice, Examples 및 매뉴얼이 구현되어 있다. Loop 재생, Practice 난이도(easy/standard/pro), gliss/vib/trem 판정은 이미 구현된 경로다. 아래 초기 목록의 미구현 표현을 재개 목록으로 쓰지 않는다.
 - **렌더링:** eventDiff 및 plan/patch 경로를 제거하고 재사용한 artifact의 완성된 renderInput을 직접 렌더한다. track/global 산출물 재사용과 viewport 가상화는 유지한다. `3.8` 부분 redraw 실험은 미채택 기록이다.
