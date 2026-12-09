@@ -257,6 +257,7 @@ Interpretation rules:
 ## 5. Topic Entry Points
 
 Post-exhibition feature specifications (2026-12-09 current work):
+- `docs/3.16-bounded-track-expansion-spec.md` — 현재 명세 협의. 최대 8개·추가 5개 선택적 저장·사용자 이름·+/- UI·MIDI 일대일 방향. 5색·이름 상한·검증/상태 상세 미확정, 제품 미구현
 - `docs/3.15-hold-range-and-otamatone-timbre-spec.md` — Hold 1차 완료. 최종 동작·검증·배포 기록은 16절, 음색은 보류
 - `docs/3.11-midi-import-spec.md` — 다음 대화 재개점. 6.18 확정 요구와 7절 미확정 정책을 대조한 뒤 MIDI import 검토 진행
 - `docs/3.14-tuplet-popup-editor-spec.md` — 후순위. 독립 UI 시안·요구 협의 단계이며 제품 팝업/600자 제한은 미구현
@@ -378,6 +379,7 @@ Appendix:
 - `a1.0-open-source-reference-survey.md`
 
 `extension-plan`
+- `3.16-bounded-track-expansion-spec.md` — 트랙 확장 task-local 협의 명세. 확정 요구와 제안 구분; 현재 세 트랙 저장 계약은 구현 전까지 유지
 - `3.11-midi-import-spec.md` — 부분 확정; 2026-11-28 명세 협의 재개. 기존 확정 정책과 6.18 확정 요구를 보존하고 제안은 별도 협의
 - `3.12-playback-timbre-spec.md` — 음색 확장의 task-local 명세. 10~23절 설계·24~30절 구현/배포 기록. Piano 제품 구현·2026-11-30 배포 완료; 초기 비교 이력과 구분
 - `3.13-practice-hit-effect-spec.md` — 이펙트 유지보수 기준. 사용자 요구·시안 이력과 22~24절 고정 Canvas·Screen 합성·2026-12-05 배포 결과를 구분
@@ -432,6 +434,21 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-09 트랙 데이터·UI 후속 결정 — 현재 재개점
+
+- `3.16`에 초기 최대 8개, 필수 basic/optional/extra와 선택적 track-4~8 저장을 반영했다. 세 ID에 고정된 validator/track_control/game_judge 의존성은 공용 정책과 순회로 정리하는 설계안을 기록했다.
+- UI는 기존 배치를 유지하고 Extra 아래 가로 +/- 행, 새 캡슐 위 이름 입력, 추가 트랙 오른쪽 연필을 통한 이름·단일 노트 색상 수정 구상이다. 기본 이름은 ID, 중복 이름 허용. 삭제 모드는 -로 켜고 끄며 추가 캡슐 hover X → 확인 후 트랙·귀속 데이터 삭제. 기본 세 트랙만 있으면 - 비활성화한다.
+- 큰 번호를 먼저 그려 뒤에 표시한다. 초기 8개 상한은 성능 평가 후 조정 가능하다. 5개 트랙에 제시된 무채색은 4단계이므로 5색 HEX 배정과 이름 32자 상한은 제안으로 구분했다.
+- 다음 협의: 3.16의 이름 길이·편집 수명·5색·저장 필드·슬롯 재사용·추가 난이도·삭제 상태/Undo 계약. 기존 세 트랙 이름 편집 진입점도 남아 있다. 문서만 수정했으며 제품 구현·빌드·배포는 하지 않았다.
+
+### 2026-12-09 트랙 확장 명세 분리 — 현재 재개점
+
+- 사용자 요청으로 `3.16-bounded-track-expansion-spec.md`를 작성했다. MIDI 다대일 병합 대신 입력별 일대일 배정과 제한된 추가 트랙을 준비한다. 아래 MIDI 재개 안내는 이 선행 명세 협의를 포함하는 것으로 읽는다.
+- 확정: 기존 basic/optional/extra 삭제 불가, 추가 트랙은 상한 내 고정 ID로 추가/삭제, 기존·추가 트랙 모두 사용자 trackName을 버튼 문자열로 사용한다. 실제 상한·UI·색상·이름 제약·삭제/Undo·저장 상세는 미확정이다.
+- 코드 정적 검토에서 타입·validator의 허용/필수 목록·트랙 정책·초기 DOM/listener·렌더 색/순서·Practice 난이도·Examples 별도 계약의 연결 지점을 기록했다. 추가 트랙의 선택적 저장과 정책 공용화 등은 제안이며 구현하지 않았다.
+- 다음은 `3.16` 5절 Track 버튼/관리 UI부터 협의한다. 이후 상한·색상·상태·저장 계약을 확정하고 MIDI 배정 상세로 연결한다. 트랙별 음색 필드는 아직 도입하지 않는다.
+- 문서만 변경했다. 제품 코드·의존성·배포 변경 및 빌드/런타임 검증은 수행하지 않았다. Hold 완료 상태는 아래 최종 인계 그대로 유지한다.
 
 ### 2026-12-09 최종 인계 — Hold 1차 완료, 다음 대화는 MIDI import
 
