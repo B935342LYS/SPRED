@@ -257,7 +257,8 @@ Interpretation rules:
 ## 5. Topic Entry Points
 
 Post-exhibition feature specifications (2026-12-09 current work):
-- `docs/3.16-bounded-track-expansion-spec.md` — 현재 명세 협의. 최대 8개·추가 5개 선택적 저장·사용자 이름·+/- UI·MIDI 일대일 방향. 5색·이름 상한·검증/상태 상세 미확정, 제품 미구현
+- `docs/3.16.2-track-expansion-gpt-suggestion.md` — 2026-12-10 트랙 확장 보류 명세. 사용자 결정으로 먼저 기존 3트랙 기반 MIDI import 진행. 6트랙 기능은 미구현
+- `docs/3.16-bounded-track-expansion-spec.md` — 초기 트랙 확장 협의 이력. 현재 작업 기준은 아래 9절의 3트랙 공용화 완료 기록
 - `docs/3.15-hold-range-and-otamatone-timbre-spec.md` — Hold 1차 완료. 최종 동작·검증·배포 기록은 16절, 음색은 보류
 - `docs/3.11-midi-import-spec.md` — 다음 대화 재개점. 6.18 확정 요구와 7절 미확정 정책을 대조한 뒤 MIDI import 검토 진행
 - `docs/3.14-tuplet-popup-editor-spec.md` — 후순위. 독립 UI 시안·요구 협의 단계이며 제품 팝업/600자 제한은 미구현
@@ -379,6 +380,7 @@ Appendix:
 - `a1.0-open-source-reference-survey.md`
 
 `extension-plan`
+- `3.16.2-track-expansion-gpt-suggestion.md` — 2026-12-10 사용자 결정으로 보류. 재개 시 참고할 6트랙 명세이며 현재 3트랙 공용화 범위를 확대하지 않음
 - `3.16-bounded-track-expansion-spec.md` — 트랙 확장 task-local 협의 명세. 확정 요구와 제안 구분; 현재 세 트랙 저장 계약은 구현 전까지 유지
 - `3.11-midi-import-spec.md` — 부분 확정; 2026-11-28 명세 협의 재개. 기존 확정 정책과 6.18 확정 요구를 보존하고 제안은 별도 협의
 - `3.12-playback-timbre-spec.md` — 음색 확장의 task-local 명세. 10~23절 설계·24~30절 구현/배포 기록. Piano 제품 구현·2026-11-30 배포 완료; 초기 비교 이력과 구분
@@ -434,6 +436,21 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-10 기존 3트랙 정의 공용화 완료 — 현재 재개점
+
+- 사용자 결정으로 6트랙 확장은 보류하고 기존 3트랙·일대일 배정 MIDI import를 우선한다. 이번에는 MIDI 구현 없이 고정 ID 정의 중복만 정리했다.
+- `src/core/score/track_definition.ts`에 TRACK_IDS, 유도 TrackId, MAX_TRACK_COUNT, isTrackId를 통합했다. 기존 types.ts/track_control.ts 공개 import 경로는 재수출로 유지한다. validator는 공용 허용 검사와 필수 목록을 사용하고 UI 순서·역순 draw 및 Practice 난이도 정규화는 목록에서 유도한다.
+- 의도적 분리: `2.11`의 Examples catalog/SQL/manifest 계약은 ScoreFile과 별개이므로 ExampleTrackId와 목록을 유지한다. 기본 활성 basic, 난이도 1/2/3, 색상 분기·정적 버튼과 fixture의 기대값은 각 기능 정책으로 보존한다. parser/analyzer/audio 알고리즘·저장 포맷 변경 없음.
+- 검증: test:score, test:track(허용값/잘못된 ID 및 순서 회귀 포함), test:game, test:examples, 타입 검사 포함 build와 라이선스/샘플 자산 검사 통과. 브라우저 실사용·배포는 이번 범위에서 수행하지 않았다.
+- 다음은 `3.11`의 기존 세 대상 일대일 MIDI import 정책 협의다. 3.16/3.16.2의 6·8트랙 구현 안내보다 이 사용자 결정을 우선한다. 기존 작업공간 문서 변경은 보존했고 커밋·배포하지 않았다.
+
+### 2026-12-10 6트랙 최종 명세 갱신 — 현재 재개점
+
+- 사용자 권장안 채택과 정책 답변을 `3.16.2`에 반영했다. 최대 6개, 선택적 track-4~6, 고정 2열 슬롯 DOM, 공통 Edit Track 팝업과 네이티브 Fill/Border/Text 입력, 삭제 ID의 Undo/Redo patch 필터, 추가/삭제 공통 전체 재구성을 채택했다.
+- Practice는 추가 트랙을 숨기지 않고 기존 비활성 표시로 처리한다. 유효 활성 목록을 기본 ID로 제한하여 재생·채점에서 제외하고 추가 버튼은 off/잠금. 일반 활성 상태를 보존하는 파생 방식으로 복귀를 처리한다. 여러 활성 트랙 동시 편집은 유지한다.
+- 구조 변경 후 재생 위치 유지, 삭제 모드에서 +는 모드 종료, 색상 저장/Reset 실패는 기본색과 재시도 안내, 의미 없는 JSON 색상·추가 난이도는 무시, 최종 이름이 원문이면 변경 없음, 낮은 색상 대비 허용을 반영했다. 팝업 외부 클릭은 취소하지 않는다.
+- 이전 3.16과 MIDI 문서에 최종 명세 링크를 추가했다. 현재 제품의 3트랙 구현과 차기 6트랙 계약을 구분한다. 다음은 최종 명세 검토이며 별도 구현 지시 전 제품 코드를 수정하지 않는다. 문서 검사만 수행, 빌드·배포 없음.
 
 ### 2026-12-09 트랙 데이터·UI 후속 결정 — 현재 재개점
 
