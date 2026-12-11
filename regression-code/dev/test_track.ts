@@ -12,7 +12,7 @@ import {
 import { applyScoreCellRawTextBatch } from "../src/app/edit/edit_apply";
 import { toggleActiveTrackId } from "../src/app/app_track_binding";
 import { INACTIVE_TRACK_ALPHA, TRACK_UI_ORDER, TRACK_DRAW_ORDER, getTrackDrawOrder } from "../src/track/track_control";
-import { TRACK_IDS, MAX_TRACK_COUNT, isTrackId } from "../src/core/score/track_definition";
+import { TRACK_IDS, MAX_TRACK_COUNT, isTrackId } from "../src/core/score/score_definition";
 
 /**
  * 테스트 조건이 거짓이면 프로세스를 실패 상태로 만든다.

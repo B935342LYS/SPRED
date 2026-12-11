@@ -4,10 +4,10 @@
 
 import type { AnalysisResult, AnalyzedTrackResult } from "../core/analyze/types";
 import type { TrackId } from "../core/score/types";
-import { TRACK_IDS, isTrackId } from "../core/score/track_definition";
+import { TRACK_IDS, isTrackId } from "../core/score/score_definition";
 
 // 기존 공개 경로를 유지하되 허용 ID 정의와 검사는 core 모듈을 사용한다.
-export { TRACK_IDS, isTrackId } from "../core/score/track_definition";
+export { TRACK_IDS, isTrackId } from "../core/score/score_definition";
 
 /** track UI에 표시할 고정 순서. */
 export const TRACK_UI_ORDER: readonly TrackId[] = TRACK_IDS;

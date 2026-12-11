@@ -22,6 +22,13 @@
     "test:edit-effects": "tsx ./dev/test_edit_effects.ts",
     "test:layout": "tsx ./dev/test_layout_apply.ts",
     "test:analyze": "tsx ./dev/test_analyze.ts",
+    "test:midi-contract": "tsx ./dev/test_midi_contract.ts",
+    "test:midi": "tsx ./dev/test_midi.ts && tsx ./dev/test_midi_normalize.ts && tsx ./dev/test_midi_timing.ts && tsx ./dev/test_midi_quantize.ts && tsx ./dev/test_midi_scorefile.ts && tsx ./dev/test_midi_session.ts",
+    "test:midi-browser": "node ./dev/test_midi_worker_browser.cjs",
+    "test:midi-ui": "node ./dev/test_midi_ui_browser.cjs",
+    "test:midi-compat": "tsx ./dev/test_midi_compat.ts",
+    "test:midi-samples": "tsx ./dev/test_midi_samples.ts",
+    "test:midi-samples-browser": "npm run test:midi-samples && npm run build && node ./dev/test_midi_samples_browser.cjs",
     "test:track": "tsx ./dev/test_track.ts",
     "test:view": "tsx ./dev/test_view.ts",
     "test:youtube": "tsx ./dev/test_youtube.ts",
@@ -42,6 +49,7 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
+    "midi-file": "1.2.4",
     "pitchy": "^4.1.0"
   }
 }

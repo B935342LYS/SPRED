@@ -8,7 +8,7 @@ import type {
   NoteEvent,
 } from "../../core/analyze/types";
 import type { TrackId } from "../../core/score/types";
-import { TRACK_IDS } from "../../core/score/track_definition";
+import { TRACK_IDS } from "../../core/score/score_definition";
 import type { TickTimeMapper } from "../../audio/audio_types";
 import { timeFractionToNumber } from "../../audio/tick_time_mapper";
 import type {

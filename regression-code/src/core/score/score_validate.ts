@@ -4,7 +4,7 @@
  * 이 파일은 1단계 구현 안정화를 위한 구조/참조 무결성 검증을 담당한다.
  */
 
-import { TRACK_IDS, isTrackId } from "./track_definition";
+import { TRACK_IDS, isTrackId } from "./score_definition";
 import type {
   GlobalCell,
   GlobalKind,
