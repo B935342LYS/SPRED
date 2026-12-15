@@ -209,7 +209,7 @@ Code commentary guide:
 
 Read in this order for implementation work:
 
-현재 MIDI 작업의 재개 순서는 9절 최상단 → `3.11-midi-import-spec.md` 13절 → 해당 문서의 확정 계약/잔여 G다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다. `3.11`의 task-local import 정책이 기존 모든 모듈의 동작을 바꾸는 것은 아니다.
+현재 작업의 재개 순서는 9절 최상단 → `2.11-example-score-and-manual-support-spec.md` / `2.12-manual-content-spec.md` → 실제 Manual과 현재 제품 UI 대조다. MIDI 후속 검증을 재개할 때는 `3.11-midi-import-spec.md` 14.15의 Beta 공개 기록과 잔여 검증 범위를 먼저 확인한다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다.
 
 1. `docs/1.8-parser-analyzer-pipeline-spec.md`
 2. `docs/1.9-mvp-analyzer-renderer-ui-spec.md`
@@ -444,6 +444,31 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-14 MANUAL 검수 반영·배포 완료
+
+- 후속 검수: 소개·상위 카드 설명을 기본 본문색으로 통일하고 MIDI 접이식 카드 사이에 기존과 같은 10px 간격을 추가했다(`278a872`). 목차 2.1·2.2 하위 11개 항목에는 14px 들여쓰기와 `-`를 추가했다(`d0e2c3d`). 한·영 모두 반영했으며 [Pages 작업 49149490700](https://github.com/B935342LYS/spredtest/actions/runs/49149490700) 성공과 공개 페이지의 실제 글자색·카드 간격·목차 표시를 확인했다. 배포 사본 build 및 한·영 51개 앵커·반응형 검사 통과.
+- 사용자 검수에 따라 새 하위 카드에도 기존 깊이별 푸른 배경을 적용했다. Effect Setting은 다른 옵션과 같은 글머리표로 옮기고 일반 사용자용 한 문장으로 줄였다.
+- 한·영 문서와 목차를 8장 MIDI Import → 9장 용어 정리 → 10장 보안과 개인정보 순서로 맞췄다. 기존 항목 ID는 유지하여 직접 링크가 끊기지 않게 했다. 내용의 추가 검수는 사용자가 이어간다.
+- 사용자 배포 승인으로 Manual 파일과 안내 이미지 변경만 배포 사본에 동기화했다. `B935342LYS/spredtest` main의 `052daa3` (`매뉴얼 목차 및 최신 기능 안내 정비`) 커밋·푸시 및 [Pages 작업 49148909445](https://github.com/B935342LYS/spredtest/actions/runs/49148909445) 성공을 확인했다.
+- 배포 사본의 Node 24.22.3 `npm run build` 통과. 공개 [한국어 Manual](https://b935342lys.github.io/spredtest/manual/index.html)과 영어판에서 각 51개 앵커, 최종 장 순서·번호, 이미지 로드, 직접 링크·뒤로 가기·재선택·키보드 포커스 및 1440/768/390px 가로 넘침 검사를 통과했다. 제품 버전 필드 변경이나 Git 태그/Release 생성은 하지 않았다.
+
+### 2026-12-14 MANUAL 목차·현행 설명·화면 캡처 정비
+
+- 사용자 결정: 사용 순서를 전면에 두지 않고, 위키처럼 필요한 항목 위치로 바로 이동하는 목차를 제공한다. 오래된 설명과 UI가 달라진 화면 캡처를 함께 교체한다.
+- 한·영 Manual에 공통 ID의 51개 항목 목차, 넓은 화면의 고정 목차, 좁은 화면의 상단 목차, 목차 복귀 링크를 추가했다. `manual.js`는 fragment 이동 시 접힌 상위 항목을 펼치고 제목에 포커스를 둔다. 직접 주소 진입·뒤로 가기·같은 항목 재선택도 지원한다.
+- Examples 공개 목록/베타 목록 중단, Loop, Trim/Clear All, 터치 편집, 공용 Layout 슬롯, 저장 용량 안내를 현행화했다. MIDI Import Beta의 배정·변환·옵션·취소/출력 복구를 9장으로 추가했으며 잇단음 팝업·트랙 확장은 포함하지 않았다.
+- 현재 로컬 제품에서 메뉴·플레이어·Details·YouTube·편집 도구·Layout·Practice/Settings를 다시 캡처하고 MIDI 화면을 추가했다. 한·영 문서는 같은 이미지 자산을 참조한다.
+- Chrome에서 한·영 51개 앵커/자동 펼침/키보드 포커스/직접 진입/뒤로 가기/재선택, 이미지 로드, 1440·768·390px 가로 넘침을 검사했다. Node 24.22.3 `npm run build`(타입·라이선스·피아노 자산 검사 포함) 통과. 변경은 로컬이며 커밋·배포·Release 생성은 하지 않았다.
+
+### 2026-12-14 1차 기능 구현 마무리 — 1.0.0-beta 기준 및 MANUAL 정비
+
+- 사용자 확인으로 1차 구현 목표 기능을 마무리하고 현재 제품을 **`1.0.0-beta` 기준 버전**으로 삼는다. MIDI Import Beta 공개를 포함한 현재 동작이 기준이며, 모든 입력·환경의 검증 완료나 정식 안정판 선언을 뜻하지 않는다.
+- 셋잇단/잇단음 UI 개선과 잇단음 팝업 확장(`3.14`), 트랙 확장(`3.16.2`)은 이후 추가 확장 과제로 보류한다. 이번 마무리를 위해 해당 기능을 추가 구현하지 않는다.
+- 다음 우선 작업은 **MANUAL을 현재 버전에 맞게 정비하여 첫 접속자가 기능을 쉽게 파악하도록 하는 것**이다. 실제 대상은 `regression-code/public/manual/index.html`, `en/index.html`, 공통 `manual.css` 및 필요한 안내 자산이다.
+- 재개 순서: 현재 메뉴·버튼·기능과 기존 설명의 차이 확인 → 첫 사용 흐름(예제 열기·재생·기본 편집·저장) 정리 → MIDI Import 등 현재 기능의 설명 보완 → 한국어/영어 안내와 링크·화면 표시 대조. 기능별 상세 설명보다 처음 무엇을 해보면 되는지 먼저 알 수 있게 한다. `2.11`/`2.12`의 진입점·작성 원칙을 따르고, 과거 목차·경로 제안은 현재 실제 파일과 구분한다.
+- 이번 작업은 진행 상태와 후속 순서 기록이다. MANUAL 본문 개편, 제품 버전 필드 변경, Git 태그/Release 생성 및 재배포는 아직 수행하지 않았다.
+- 기존 검증 한계와 알려진 테스트 기대값 유지보수는 후속 항목으로 유지한다. 특히 MIDI의 전문 DAW/사람 연주 표본·대형 메모리 검증과 UI 검사 간헐 실패는 `3.11` 14.15를 따른다. 아래 날짜별 기록의 ‘다음 작업’은 당시 이력이며 현재 우선순위를 대체하지 않는다.
 
 ### 2026-12-11 MIDI Import Beta 공개 전환
 
@@ -2950,6 +2975,8 @@ If memo content is explicitly adopted by the user for implementation order or st
 - gliss, mute, trem/vib, tuplet analyzer/render connections, basic Web Audio playback, pause/seek state, metadata/details editing, and edit UX helpers have first-pass implementations
 
 ## 10. Current Progress Summary
+
+2026-12-14 현재 요약: 사용자 확인으로 1차 목표 기능 구현을 마무리하고 `1.0.0-beta`를 기준 버전으로 정했다. 다음 작업은 현재 제품에 맞춘 MANUAL 정비이며 셋잇단 UI 개선·트랙 확장은 후속 확장이다. 상세 범위와 재개 순서는 9절 최상단을 따른다. Beta의 잔여 호환성 검증과 테스트 유지보수는 별도로 유지한다.
 
 2026-12-06 현재 요약: 제품은 악보 편집·재생·Practice 등의 기존 기능에 Piano, Trim 삭제 셀 안내, Practice 집계 Arial 및 고정 Canvas 이펙트까지 구현·배포된 상태다. 현재 다음 작업은 `3.14` 잇단음 팝업의 남은 설계 협의이며 제품 구현은 미착수다. 소스 `cf5e7fd` / 배포 사본 `dead7f0` 및 검증 한계는 9절 최신 체크포인트를 따른다. 아래 11월 2일 요약과 초기 진행 목록은 당시 이력이며 현재 재개 지시가 아니다.
 
