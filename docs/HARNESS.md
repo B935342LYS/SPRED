@@ -175,7 +175,7 @@ Code commentary guide:
 `docs/implementation-memo/` : `memo`
 `regression-code/` : `active`
 - stable SPRED implementation root for `B935342LYS/SPRED`
-- current source baseline: `cf5e7fd 일괄 반영` (2026-12-06 로컬 확인); 배포 사본은 `dead7f0`. 구현·배포·검증 범위는 section 9의 최신 체크포인트를 따른다.
+- 2026-12-17 인계 시 원본 HEAD는 `7839b66`이며 최신 로컬 변경은 미커밋 상태다. 배포 사본은 `3a03c8d`다. 구현·배포·검증 범위는 9절 최상단을 따른다.
 
 `regression-code-extend/` : `local-extension-copy`
 - local-only working copy for higher-risk third-extension experiments such as MIDI import
@@ -209,7 +209,7 @@ Code commentary guide:
 
 Read in this order for implementation work:
 
-현재 작업의 재개 순서는 9절 최상단 → `2.11-example-score-and-manual-support-spec.md` / `2.12-manual-content-spec.md` → 실제 Manual과 현재 제품 UI 대조다. MIDI 후속 검증을 재개할 때는 `3.11-midi-import-spec.md` 14.15의 Beta 공개 기록과 잔여 검증 범위를 먼저 확인한다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다.
+Practice 작업은 9절 최상단 → [3.17](3.17-practice-accuracy-graph-spec.md) 7.8절 → [3.2](3.2-karaoke-game-mode-spec.md)와 [현행 판정 코드](../regression-code/src/app/game/game_judge.ts) 순서로 재개한다. MIDI 후속 검증은 `3.11-midi-import-spec.md` 14.15를 따른다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다.
 
 1. `docs/1.8-parser-analyzer-pipeline-spec.md`
 2. `docs/1.9-mvp-analyzer-renderer-ui-spec.md`
@@ -343,6 +343,7 @@ Extensions:
 - `docs/3.0-extendplan-game-mode.md`
 - `docs/3.1-extension-roadmap.md`
 - `docs/3.2-karaoke-game-mode-spec.md`
+- `docs/3.17-practice-accuracy-graph-spec.md` — Practice 채점 개편, 결과 그래프, 기록 저장 설계
 - `docs/3.3-third-extension-candidate-spec.md`
 
 Appendix:
@@ -445,10 +446,24 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
-### 2026-12-17 Practice 결과 그래프 설계 및 기록 저장 협의
+### 2026-12-17 Practice 재개점 — 글리산도 수정 배포 완료, 채점 개편 논의 중
+
+**다음 대화에서 확인할 순서**
+
+1. 실연 피드백이 있으면 아래 재현 구간부터 확인한다. 문제가 재발하면 `game_judge.ts`의 `isAttackRequiredNoteEvent`와 `app_playback_binding.ts`의 `scoreEligible`에 따른 표시 생략을 함께 본다. 50ms 도달 판정은 사용자 요청으로 철회했다.
+2. 리더보드 구현에 앞서 [3.17](3.17-practice-accuracy-graph-spec.md) 7.8절의 모드별 배율과 타이밍 강화안을 검토한다. 수치는 미확정이다. 트랙별 난이도 배율을 해시에 포함할지도 결정한다.
+3. 이후 6절 그래프 수치와 7절 기록 상한·경고·상세 저장 형식을 정한다. 로컬 UI 참고 자료는 `테스터 확장본/점수 확장 UI 시안/`의 `SPRED-Practice-Details.html`과 `SPRED-Practice-UI-Spec-Changes.md`다. 시안과 이후 결정이 다르면 3.17의 통합 순위와 현지 시각 표시를 따른다.
+
+**수정 및 배포 완료**
+
+- 사용자 영상 `2026-12-17 10-23-30.mp4` 약 10~12초의 긴 G4는 `All_I_Want_for_Christmas_Is_You.json`의 악보 시각 약 54.09~56.94초, basic 트랙의 347~387열(내부 col)이다. 마지막 셀의 `start`가 첫 셀의 `end`를 가려 판정 표시와 득점이 차단됐다. [회귀 테스트](../regression-code/dev/test_game.ts)의 `chained-hold`가 이 구조를 재현한다.
+- 개발판에서 사용자 악보의 같은 구조 63개를 Standard·Pro로 모의 입력해 모두 재발음 없이 득점하고 추가 타이밍 판정이 없음을 확인했다. 원본의 판정 코드·테스트·명세·하네스 변경은 미커밋 상태다. 공개 배포는 별도 저장소 `B935342LYS/spredtest`의 main에서 완료했다.
+- 배포 사본 `3a03c8d`의 [Pages 배포](https://github.com/B935342LYS/spredtest/actions/runs/49951577791)가 성공했다. 개발판과 배포 사본의 test:game·build 통과, 공개 앱과 로컬 배포 빌드의 내장 악보 줄바꿈 정규화 후 JS 일치 확인. 실제 마이크 연주 검증은 남아 있다.
+
+**설계 완료 범위와 미구현 기능**
 
 - [3.17 Practice 결과 그래프와 점수 기록](3.17-practice-accuracy-graph-spec.md) 1~5절에 강등 전 음정과 타이밍 분리, 중심 이동평균, 특이점을 정리했다. 결과창 종료 시 임시 데이터는 해제하고 순위권 기록의 세부 판정 집계와 최종 그래프는 함께 재열람한다.
-- 7절에서 정규화한 이벤트의 SHA-256과 활성 트랙·난이도 배율·모드·judgeVersion으로 IndexedDB 기록을 조회한다. 유효 판정이 있는 전체 완주만 표시 정수 총점순 상위 10개로 자동 보관하고 동점은 최신순이다. 순위 교체 외 수동 삭제, 저장 실패 시 기존 기록 유지와 재시도를 적용한다. 전체 상한은 기록 건수로 관리한다. 구체적인 건수·도달 시 처리, 사용자 시안에 따른 Records UI, 6절 그래프 수치는 후속 협의한다. 현재 배포본은 3.2의 비저장 정책을 유지한다.
+- 7절은 전 트랙 판정 이벤트의 단일 SHA-256 해시와 `judgeVersion`으로 조회한다. 모드·활성 트랙을 통합해 유효 판정이 있는 완주 기록을 표시 정수 총점순으로 10개까지 IndexedDB에 보관한다. 동점은 최신순이며 현지 시각으로 표시한다. 순위 교체 외 수동 삭제, 저장 실패 시 기존 기록 유지와 재시도를 적용한다. 전체 건수 상한과 6절 그래프 수치는 미정이다.
 
 ### 2026-12-15 YouTube 볼륨·상단 UI 개선 — 1.0.0-beta.1
 
