@@ -9,6 +9,8 @@ export type PracticeGraphSample = Readonly<{
   atMs: number;
   targetKey: string;
   accuracy: number;
+  rawError?: number | null;
+  errorSource?: "measured" | "trem";
 }>;
 
 /** 이동 창 안에서의 순서를 보존하는 내부 표본. */
@@ -41,6 +43,8 @@ export type PracticeGraphFeature = Readonly<{
   endMs: number;
   atMs: number;
   minimum: number;
+  rawError?: number | null;
+  errorSource?: "measured" | "trem";
   count: number;
 }>;
 

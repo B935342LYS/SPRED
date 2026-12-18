@@ -3,6 +3,7 @@ import "./test_practice_graph_input";
 import "./test_practice_graph_aggregate";
 import "./test_practice_graph_display";
 import "./test_practice_graph_session";
+import "./test_practice_graph_precision";
 import { createGameInputHistory } from "../src/app/game/game_input_history";
 import type { CanvasScoreLayout } from "../src/renderer/canvas_types";
 import { getPracticeDisplaySeconds } from "../src/app/playback/app_playback_ui";

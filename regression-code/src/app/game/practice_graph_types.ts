@@ -26,6 +26,7 @@ export type PracticeGraphPitch = PracticeGraphMissing | {
   trackId: TrackId;
   label: GameScoringSampleResult["rawPitchLabel"];
   accuracy: number;
+  errorCent: number;
 };
 
 /** 타이밍은 정상적인 새 판정 부재와 Easy 숨김을 별도 상태로 전달한다. */
@@ -34,7 +35,7 @@ export type PracticeGraphTiming = PracticeGraphMissing
   | { kind: "disabled" }
   | {
     kind: "valid";
-    // 쉼에서 전환 보정으로 인정된 경우 관측 시각과 다를 수 있다.
+    // Input Sync 적용 후 판정 관측 시각을 그대로 사용한다.
     atMs: number;
     targetId: string;
     trackId: TrackId;
@@ -42,6 +43,7 @@ export type PracticeGraphTiming = PracticeGraphMissing
     accuracy: number;
     source: "onset" | "trem";
     offsetMs: number | null;
+    matchedOffsetMs: number | null;
   };
 
 /** 수집 시도 한 번의 관측. 프레임·판정 객체를 보관하지 않고 필요한 값만 복사한다. */

@@ -34,11 +34,10 @@ export const PRACTICE_GRAPH_STATE = {
 } as const;
 
 /**
- * 그래프 포맷 1. 모든 시각 배열은 rangeStartMs 기준 상대 ms다.
+ * 두 그래프 포맷의 공통 배열. 모든 시각 배열은 rangeStartMs 기준 상대 ms다.
  * rowKind 0은 점, 1은 범위다. 같은 atMs의 점과 범위가 공존할 수 있다.
  */
-export type PracticeGraphData = {
-  graphFormatVersion: 1;
+type PracticeGraphDataBody = {
   rangeStartMs: number;
   rangeEndMs: number;
   timingEnabled: boolean;
@@ -67,3 +66,15 @@ export type PracticeGraphData = {
     series: Uint8Array;
   };
 };
+
+/** 실측 대표 오차 배열은 포맷 2 이후 공통이다. */
+type PrecisionFeatures = PracticeGraphDataBody["features"] & {
+  rawError: Float32Array;
+  // 0은 실측 없음, 1은 실측, 2는 Trem 합성 인정이다.
+  errorSource: Uint8Array;
+};
+
+/** 포맷 3은 실제 점만 연결하며 축·공백 메타데이터를 생성하지 않는다. */
+export type PracticeGraphData = (PracticeGraphDataBody & { graphFormatVersion: 1 }) |
+  (PracticeGraphDataBody & { graphFormatVersion: 2; axisKind: "linear" | "upper" | "lower"; features: PrecisionFeatures }) |
+  (PracticeGraphDataBody & { graphFormatVersion: 3; features: PrecisionFeatures });

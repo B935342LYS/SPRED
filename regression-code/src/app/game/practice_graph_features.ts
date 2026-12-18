@@ -16,6 +16,8 @@ type Candidate = {
   endMs: number;
   atMs: number;
   minimum: number;
+  rawError?: number | null;
+  errorSource?: "measured" | "trem";
   count: number;
   lastOrdinal: number;
   overlapWithPending: number;
@@ -69,6 +71,8 @@ class FeatureTracker {
         if (sample.accuracy < candidate.minimum) {
           candidate.minimum = sample.accuracy;
           candidate.atMs = sample.atMs;
+          candidate.rawError = sample.rawError;
+          candidate.errorSource = sample.errorSource;
         }
         candidate.count += 1;
         if (this.pending && sample.ordinal <= this.pending.lastOrdinal) candidate.overlapWithPending += 1;
@@ -104,6 +108,8 @@ class FeatureTracker {
       if (candidate.minimum < pending.minimum) {
         pending.minimum = candidate.minimum;
         pending.atMs = candidate.atMs;
+        pending.rawError = candidate.rawError;
+        pending.errorSource = candidate.errorSource;
       }
       pending.count += candidate.count - candidate.overlapWithPending;
       pending.lastOrdinal = Math.max(pending.lastOrdinal, candidate.lastOrdinal);
@@ -149,7 +155,7 @@ export class PracticeGraphFeatureDetector {
      */
     const emit = (kind: PracticeGraphFeature["kind"], value: Candidate): void => {
       onFeature({ series, segmentId, kind, startMs: value.startMs, endMs: value.endMs,
-        atMs: value.atMs, minimum: value.minimum, count: value.count });
+        atMs: value.atMs, minimum: value.minimum, count: value.count, rawError: value.rawError, errorSource: value.errorSource });
     };
     this.instant = new FeatureTracker("instant", series === "pitch" ? 100 : 0, series === "pitch" ? 2 : 1, emit);
     this.drop = new FeatureTracker("drop", series === "pitch" ? 300 : 0, series === "pitch" ? 1 : 2, emit);

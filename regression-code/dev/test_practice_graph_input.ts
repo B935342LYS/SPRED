@@ -174,7 +174,7 @@ assert.equal(easySample.scoreEligible, true);
 assert.equal(easy.observe(1.5, easySample)?.pitch.kind, "valid");
 assert.deepEqual(easy.observe(1.6, null)?.timing, { kind: "disabled" });
 
-// 쉼에서 인정한 이른/늦은 onset을 실제 음 시작으로 귀속한다.
+// 쉼에서 인정한 이른/늦은 onset도 판정 관측 시각에 배치한다.
 for (const [at, end, expectedGrade] of [[0.9, 2, "early"], [1.1, 1.05, "late"]] as const) {
   const source = analysis([note("edge", 1, end)]);
   const edgeTimeline = buildPracticeGraphTimeline(source, ["basic"], mapper, { startMs: 0, endMs: 3000 });
@@ -183,7 +183,7 @@ for (const [at, end, expectedGrade] of [[0.9, 2, "early"], [1.1, 1.05, "late"]] 
   const observation = edgeInput.observe(at, edgeSample);
   assert.deepEqual(observation?.pitch, { kind: "rest" });
   assert.ok(observation?.timing.kind === "valid");
-  assert.equal(observation.timing.atMs, 1000);
+  assert.equal(observation.timing.atMs, at * 1000);
   assert.equal(observation.timing.grade, expectedGrade);
   assert.equal(observation.timing.offsetMs, edgeSample.timing.offsetMs);
 }
@@ -214,5 +214,19 @@ assert.equal(nextHit?.timing.kind, "valid");
 assert.ok(nextHit?.timing.kind === "valid" && tremFirst?.timing.kind === "valid");
 assert.notEqual(nextHit.timing.targetId, tremFirst.timing.targetId);
 assert.deepEqual(createPracticeGraphInput(tremTimeline, "easy").observe(1.1, tremSample)?.timing, { kind: "disabled" });
+
+// 실제 판정기의 정시 오차도 보존되며 기존 표시용 offsetMs는 정시에서 null을 유지한다.
+for (const mode of ["standard", "pro"] as const) {
+  for (const offset of [0, -5, 5, 49, 50, 75, 80]) {
+    const result = judge(sustained, 1 + Math.max(0, offset) / 1000, timing(1 + offset / 1000), 25, mode);
+    assert.ok(Math.abs(result.matchedOffsetMs! - offset) < 1e-7);
+    assert.equal(result.selectedErrorCent, 25);
+    if (Math.abs(offset) < (mode === "pro" ? 50 : 80)) {
+      assert.equal(result.timing.kind, "none");
+      assert.equal(result.timing.offsetMs, null);
+    }
+  }
+}
+assert.equal(tremSample.matchedOffsetMs, null);
 
 console.log("Practice graph input boundary tests passed.");

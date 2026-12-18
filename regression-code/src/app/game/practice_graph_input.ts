@@ -23,7 +23,7 @@ function readPitch(sounding: boolean, sample: GameScoringSampleResult | null): P
   if (!sample.scoreEligible) return { kind: "missing", reason: "attackRequired" };
   return {
     kind: "valid", targetId: sample.targetEventId, trackId: sample.trackId,
-    label: sample.rawPitchLabel, accuracy: PITCH_ACCURACY[sample.rawPitchLabel],
+    label: sample.rawPitchLabel, accuracy: PITCH_ACCURACY[sample.rawPitchLabel], errorCent: sample.selectedErrorCent,
   };
 }
 
@@ -45,7 +45,7 @@ export function createPracticeGraphInput(
    * - 인수 : atMs : 이번 관측 시각
    * - 인수 : sounding : 원래 발음 구간 여부
    * - 인수 : sample : 기존 판정 결과
-   * - 반환값 : 독립적인 타이밍 상태. 쉼 안의 인정 판정은 대상 시작으로 귀속
+   * - 반환값 : 독립적인 타이밍 상태. 쉼 안의 인정 판정도 관측 시각에 배치
    */
   function readTiming(atMs: number, sounding: boolean, sample: GameScoringSampleResult | null): PracticeGraphTiming {
     if (mode === "easy") return { kind: "disabled" };
@@ -58,7 +58,7 @@ export function createPracticeGraphInput(
     // 트랙과 내부 hit ID를 함께 사용한다. 공통 합성 onset -1은 중복 제거 키가 아니다.
     const key = JSON.stringify([sample.trackId, sample.timingJudgedEventId]);
     if (seenTimingTargets.has(key)) return absent;
-    const timingMs = sounding ? atMs : sample.targetStartSeconds * 1000;
+    const timingMs = atMs;
     if (timingMs < timeline.range.startMs || timingMs >= timeline.range.endMs) return absent;
     seenTimingTargets.add(key);
     const grade = sample.timing.kind === "none" ? "onTime" : sample.timing.kind;
@@ -66,6 +66,7 @@ export function createPracticeGraphInput(
       kind: "valid", atMs: timingMs, targetId: sample.timingJudgedEventId, trackId: sample.trackId,
       grade, accuracy: TIMING_ACCURACY[grade],
       source: sample.timingOnsetId === -1 ? "trem" : "onset", offsetMs: sample.timing.offsetMs,
+      matchedOffsetMs: sample.matchedOffsetMs,
     };
   }
 

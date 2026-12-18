@@ -767,16 +767,8 @@ export function bindPlaybackControls(
       const startMs = (practiceRange.enabled ? practiceRange.startSeconds : Math.max(0, Number(dom.seekInput.value))) * 1000;
       const endMs = (practiceRange.enabled ? practiceRange.endSeconds : mapper.getDurationSeconds()) * 1000;
       if (endMs > startMs) {
-        let maximumNoteDurationMs = 0;
-        for (const track of currentState.analysis.trackResults) {
-          if (!currentState.activeTrackIds.includes(track.trackId)) continue;
-          for (const event of track.events) if (event.eventKind === "note") {
-            maximumNoteDurationMs = Math.max(maximumNoteDurationMs,
-              (mapper.tickToSeconds(event.time.endTick) - mapper.tickToSeconds(event.time.startTick)) * 1000);
-          }
-        }
         practiceGraph = createPracticeGraphSession(buildPracticeGraphTimeline(currentState.analysis,
-          currentState.activeTrackIds, mapper, { startMs, endMs }), currentState.practiceJudgeMode, maximumNoteDurationMs);
+          currentState.activeTrackIds, mapper, { startMs, endMs }), currentState.practiceJudgeMode);
       }
     } catch (error) {
       graphFailed = true;

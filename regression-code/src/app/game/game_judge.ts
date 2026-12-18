@@ -272,6 +272,8 @@ export function judgeGameScoringSample(
     targetCentOffset: selectedTarget.targetCentOffset,
     pitchAccuracy,
     rawPitchLabel: pitchLabel,
+    selectedErrorCent,
+    matchedOffsetMs: timingMatch.matchedOffsetMs,
     label,
     status: label === "Miss" ? "miss" : "hit",
     scoreEligible,
@@ -291,6 +293,7 @@ export function judgeGameScoringSample(
 function createEmptyTimingMatch(): {
   result: GameTimingJudgeResult;
   onsetId: number | null;
+  matchedOffsetMs: number | null;
 } {
   return {
     result: {
@@ -298,6 +301,7 @@ function createEmptyTimingMatch(): {
       offsetMs: null,
     },
     onsetId: null,
+    matchedOffsetMs: null,
   };
 }
 
@@ -435,6 +439,7 @@ function judgeTimingForTarget(
 ): {
   result: GameTimingJudgeResult;
   onsetId: number | null;
+  matchedOffsetMs: number | null;
 } {
   if (options.judgedEventIds.has(target.eventId)) {
     return createEmptyTimingMatch();
@@ -474,6 +479,7 @@ function judgeTimingForTarget(
         offsetMs,
       },
       onsetId: selectedOnset.id,
+      matchedOffsetMs: offsetMs,
     };
   }
 
@@ -485,6 +491,7 @@ function judgeTimingForTarget(
         offsetMs,
       },
       onsetId: selectedOnset.id,
+      matchedOffsetMs: offsetMs,
     };
   }
 
@@ -495,6 +502,7 @@ function judgeTimingForTarget(
         offsetMs,
       },
       onsetId: selectedOnset.id,
+      matchedOffsetMs: offsetMs,
     };
   }
 
@@ -504,6 +512,7 @@ function judgeTimingForTarget(
       offsetMs: null,
     },
     onsetId: selectedOnset.id,
+      matchedOffsetMs: offsetMs,
   };
 }
 
