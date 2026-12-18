@@ -122,11 +122,15 @@ export type PracticeJudgeMode = "easy" | "standard" | "pro";
 /** scoring interval 하나에서 생성된 판정 결과. */
 export type GameScoringSampleResult = {
   targetEventId: string;
+  // 그래프가 전환 보정 중 인정된 타이밍을 실제 음 시작에 귀속할 때 사용한다.
+  targetStartSeconds: number;
   trackId: TrackId;
   scoreSeconds: number;
   targetMidi: number;
   targetCentOffset: number;
   pitchAccuracy: number;
+  // 타이밍 강등과 Trem Perfect 완화를 적용하기 전의 순수 음정 판정이다.
+  rawPitchLabel: "Perfect" | "Ok" | "Bad" | "Miss";
   label: "Perfect" | "Ok" | "Bad" | "Miss";
   status: "hit" | "miss";
   scoreEligible: boolean;

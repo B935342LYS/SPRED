@@ -4,6 +4,9 @@
 
 import type { GameHitEffectController } from "../game/game_hit_effect";
 import { createGameInputHistory } from "../game/game_input_history";
+import { createPracticeGraphSession, type PracticeGraphSession } from "../game/practice_graph_session";
+import { buildPracticeGraphTimeline } from "../game/practice_graph_timeline";
+import type { PracticeGraphData } from "../game/practice_graph_display_types";
 import type {
   AppDom,
   AppState,
@@ -97,6 +100,8 @@ export function bindPlaybackControls(
   let suppressScrollSeek = false;
   let lastPlaybackScoreSeconds: number | null = null;
   let lastGameScoringSeconds: number | null = null;
+  let practiceGraph: PracticeGraphSession | null = null;
+  let graphFailed = false;
   const inputHistory = createGameInputHistory();
   let consumedTimingOnsetIds = new Set<number>();
   let judgedTimingEventIds = new Set<string>();
@@ -115,6 +120,9 @@ export function bindPlaybackControls(
    * - 반환값 : 없음
    */
   const resetPracticeTimingState = (): void => {
+    practiceGraph?.dispose();
+    practiceGraph = null;
+    graphFailed = false;
     session.gameHitEffect.clear();
     inputHistory.reset();
     consumedTimingOnsetIds = new Set<number>();
@@ -409,6 +417,16 @@ export function bindPlaybackControls(
         state.practiceJudgeMode,
       );
 
+      // 그래프는 입력 무효·득점 제외에서도 관측한다. 오류가 기존 채점과 onset 소비를 막지 않게 한다.
+      try {
+        practiceGraph?.observe(judgeScoreSeconds, sample);
+      } catch (error) {
+        practiceGraph?.dispose();
+        practiceGraph = null;
+        graphFailed = true;
+        console.error("Practice graph collection failed", error);
+      }
+
       if (sample === null) {
         if (effectBonus !== null) {
           showGameEffectBonusOverlay(dom, session.getState(), effectBonus);
@@ -484,7 +502,15 @@ export function bindPlaybackControls(
     session.setState(nextState);
     syncGameModeUi(dom, nextState);
     syncLeftStatus(dom, nextState);
-    openPracticeResultDialogForState(dom, nextState);
+    let graph: PracticeGraphData | null = null;
+    try { graph = practiceGraph?.finish() ?? null; }
+    catch (error) {
+      graphFailed = true;
+      console.error("Practice graph finalization failed", error);
+      practiceGraph?.dispose();
+    }
+    practiceGraph = null;
+    openPracticeResultDialogForState(dom, nextState, graph, graphFailed);
 
     return true;
   };
@@ -734,6 +760,28 @@ export function bindPlaybackControls(
 
     lastGameScoringSeconds = null;
     resetPracticeTimingState();
+    // 연습 시작 당시의 활성 이벤트와 실제 재생 범위로 그래프 수명을 고정한다.
+    try {
+      const mapper = runtime.timeMapper;
+      const practiceRange = createPracticeRangeStateFromApp(currentState, runtime);
+      const startMs = (practiceRange.enabled ? practiceRange.startSeconds : Math.max(0, Number(dom.seekInput.value))) * 1000;
+      const endMs = (practiceRange.enabled ? practiceRange.endSeconds : mapper.getDurationSeconds()) * 1000;
+      if (endMs > startMs) {
+        let maximumNoteDurationMs = 0;
+        for (const track of currentState.analysis.trackResults) {
+          if (!currentState.activeTrackIds.includes(track.trackId)) continue;
+          for (const event of track.events) if (event.eventKind === "note") {
+            maximumNoteDurationMs = Math.max(maximumNoteDurationMs,
+              (mapper.tickToSeconds(event.time.endTick) - mapper.tickToSeconds(event.time.startTick)) * 1000);
+          }
+        }
+        practiceGraph = createPracticeGraphSession(buildPracticeGraphTimeline(currentState.analysis,
+          currentState.activeTrackIds, mapper, { startMs, endMs }), currentState.practiceJudgeMode, maximumNoteDurationMs);
+      }
+    } catch (error) {
+      graphFailed = true;
+      console.error("Practice graph initialization failed", error);
+    }
     effectBonusTargets = collectGameEffectBonusTargets(
       currentState.analysis,
       currentState.activeTrackIds,

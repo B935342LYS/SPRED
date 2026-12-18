@@ -1,3 +1,13 @@
+.practice-graph { min-width: 0; margin-top: 16px; border-top: 1px solid #94a3b844; padding-top: 12px; }
+.practice-graph h3 { margin: 0 0 6px; font-size: 15px; }
+.practice-graph-chart { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.practice-graph-legend { font-size: 12px; margin: 4px 0; }
+.practice-graph-chart:focus-visible { outline: 2px solid #9333ea; outline-offset: 2px; }
+.practice-graph-readout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 36px; line-height: 18px; font-size: 12px; }
+.practice-graph-readout span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.practice-graph-stamp { grid-column: 1 / -1; }
+
+
 .practice-result-form {
   display: grid;
   gap: 14px;
@@ -102,6 +112,8 @@
 .practice-result-grid .result-judge-timing-miss strong {
   color: #c83333;
 }
+
+
 
 .practice-result-grid .result-effect-gliss,
 .practice-result-grid .result-effect-gliss strong,

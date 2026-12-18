@@ -265,11 +265,13 @@ export function judgeGameScoringSample(
 
   return {
     targetEventId: selectedTarget.eventId,
+    targetStartSeconds: selectedTarget.startSeconds,
     trackId: selectedTarget.trackId,
     scoreSeconds,
     targetMidi: selectedTarget.targetMidi,
     targetCentOffset: selectedTarget.targetCentOffset,
     pitchAccuracy,
+    rawPitchLabel: pitchLabel,
     label,
     status: label === "Miss" ? "miss" : "hit",
     scoreEligible,

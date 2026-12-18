@@ -6,6 +6,8 @@ import type {
   AppDom,
   AppState,
 } from "../app_types";
+import type { PracticeGraphData } from "./practice_graph_display_types";
+import { renderPracticeGraph } from "./practice_graph_ui";
 import {
   type GamePitchFrame,
   type GameScoreSummary,
@@ -222,20 +224,28 @@ export function openPracticeResultDialog(dom: AppDom, summary: GameScoreSummary)
  * practice result dialog에 score metadata와 최종 점수 집계를 표시한 뒤 연다.
  * - 인수 : dom : 앱에서 제어하는 DOM 요소
  * - 인수 : state : finished 상태에서 보여줄 앱 상태
+ * - 인수 : graph : 이번 연습의 확정 그래프
+ * - 인수 : graphFailed : 그래프 수집 실패 여부
  * - 반환값 : 없음
  */
-export function openPracticeResultDialogForState(dom: AppDom, state: AppState): void {
+export function openPracticeResultDialogForState(dom: AppDom, state: AppState, graph: PracticeGraphData | null = null, graphFailed = false): void {
   const summary = getGameScoreSummary(state.gameMode);
   const title = formatResultMetadataText(state.document.score.musicData.musicTitle);
   const artist = formatResultMetadataText(state.document.score.musicData.musicArtist);
 
   dom.resultTitle.textContent = title;
+  renderPracticeGraph(dom.practiceResultDialog, graph, graphFailed);
+  for (const element of [dom.resultTimingAccuracy, dom.resultTimingEarlyCount, dom.resultTimingLateCount,
+    dom.resultTimingBadCount, dom.resultTimingMissCount]) {
+    if (element.parentElement) element.parentElement.hidden = state.practiceJudgeMode === "easy";
+  }
   dom.resultTitle.title = title;
   dom.resultArtist.textContent = artist;
   dom.resultArtist.title = artist;
   dom.resultMode.textContent = formatPracticeJudgeModeLabel(state.practiceJudgeMode);
   dom.resultAccuracy.textContent = formatAccuracyPercent(summary.accuracyPercent);
-  dom.resultTimingAccuracy.textContent = formatAccuracyPercent(summary.timingAccuracyPercent);
+  const timingCount = summary.timingOnTimeCount + summary.timingEarlyCount + summary.timingLateCount + summary.timingBadCount + summary.timingMissCount;
+  dom.resultTimingAccuracy.textContent = timingCount > 0 ? formatAccuracyPercent(summary.timingAccuracyPercent) : "—";
   dom.resultScore.textContent = String(Math.round(summary.score));
   dom.resultPerfectCount.textContent = String(summary.perfectCount);
   dom.resultOkCount.textContent = String(summary.okCount);
