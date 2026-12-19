@@ -38,6 +38,7 @@
     "test:practice-graph-baseline": "tsx dev/practice-graph-baseline/run.ts",
     "bench:practice-graph": "tsx dev/practice-graph-baseline/run.ts --measure",
     "bench:practice-graph-browser": "node dev/practice-graph-baseline/browser.cjs",
+    "bench:practice-graph-compare": "node dev/practice-graph-baseline/compare.cjs",
     "capture:practice-graph-baseline": "tsx dev/practice-graph-baseline/run.ts --capture",
     "test:hit-effect": "node dev/test_game_hit_effect_browser.cjs",
     "test:partial": "tsx ./dev/test_partial_rebuild.ts",

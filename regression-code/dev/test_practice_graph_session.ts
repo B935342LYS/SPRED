@@ -8,7 +8,7 @@ import type { PracticeGraphTimeline } from "../src/app/game/graph/practice_graph
 /** 판정 결과 fixture. - 인수 : at : 초. - 인수 : onset : 새 타이밍 여부. - 반환값 : 독립 결과. */
 function sample(at: number, onset = true): GameScoringSampleResult {
   return { targetEventId: `note-${at}`, targetStartSeconds: at, trackId: "basic", scoreSeconds: at,
-    targetMidi: 69, targetCentOffset: 0, selectedErrorCent: 0, matchedOffsetMs: onset ? 0 : null, pitchAccuracy: 1, rawPitchLabel: "Perfect", label: "Perfect", status: "hit",
+    targetMidi: 69, targetCentOffset: 0, selectedErrorCent: 0, selectedSignedErrorCent: 0, matchedOffsetMs: onset ? 0 : null, pitchAccuracy: 1, rawPitchLabel: "Perfect", label: "Perfect", status: "hit",
     scoreEligible: true, scoreBlockedReason: null, scoreContribution: 100,
     timing: { kind: "none", offsetMs: null }, timingOnsetId: onset ? at * 1000 : null, timingJudgedEventId: onset ? `note-${at}` : null };
 }
@@ -79,7 +79,7 @@ cancelled.observe(0, sample(0)); cancelled.dispose();
 assert.equal(cancelled.getPendingCount(), 0);
 assert.throws(() => cancelled.finish(), /closed/);
 const restarted = createPracticeGraphSession(timeline, "standard");
-restarted.observe(0, { ...sample(0), rawPitchLabel: "Miss", selectedErrorCent: 200 });
+restarted.observe(0, { ...sample(0), rawPitchLabel: "Miss", selectedErrorCent: 200, selectedSignedErrorCent: 200 });
 const restartData = restarted.finish();
 assert.equal(restartData.rows.pitch[0], Math.round(10000 / 17));
 

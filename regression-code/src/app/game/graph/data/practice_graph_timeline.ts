@@ -88,6 +88,19 @@ export function isPracticeGraphSounding(timeline: PracticeGraphTimeline, atMs: n
 }
 
 /**
+ * 두 관측 사이에 양수 길이의 쉼이 있는지 배열 생성 없이 확인한다.
+ * - 인수 : timeline : 불변 타임라인
+ * - 인수 : fromMs : 직전 시각 또는 범위 시작
+ * - 인수 : toMs : 현재 시각
+ * - 반환값 : 실제 쉼 조각의 존재 여부
+ */
+export function hasPracticeGraphRestBetween(timeline: PracticeGraphTimeline, fromMs: number, toMs: number): boolean {
+  if (toMs <= fromMs) return false;
+  const rest = timeline.rests[findFirstEndingAfter(timeline.rests, fromMs)];
+  return rest !== undefined && rest.startMs < toMs;
+}
+
+/**
  * 두 수집 시각 사이의 실제 쉼 범위를 잘라 반환한다.
  * - 인수 : timeline : 생성된 그래프 타임라인
  * - 인수 : fromMs : 직전 수집 시각 또는 연습 시작

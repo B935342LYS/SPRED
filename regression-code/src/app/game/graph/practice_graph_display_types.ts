@@ -1,4 +1,5 @@
 /** 표시 압축과 저장/재열람에서 공유하는 최종 그래프 계약. 좌표는 원곡 기준 ms다. */
+import type { PracticeJudgeMode } from "../game_types";
 import type { PracticeGraphSeries } from "./practice_graph_aggregate_types";
 
 /** 확정 평균 또는 최소 표본 미달 시 원표본을 표시할 점. */
@@ -77,4 +78,21 @@ type PrecisionFeatures = PracticeGraphDataBody["features"] & {
 /** 포맷 3은 실제 점만 연결하며 축·공백 메타데이터를 생성하지 않는다. */
 export type PracticeGraphData = (PracticeGraphDataBody & { graphFormatVersion: 1 }) |
   (PracticeGraphDataBody & { graphFormatVersion: 2; axisKind: "linear" | "upper" | "lower"; features: PrecisionFeatures }) |
-  (PracticeGraphDataBody & { graphFormatVersion: 3; features: PrecisionFeatures });
+  (PracticeGraphDataBody & { graphFormatVersion: 3; features: PrecisionFeatures }) | PracticeGraphDataV4;
+
+/** 실측만 보관하는 독립 버퍼. 시각은 rangeStartMs 기준 상대 ms다. */
+export type PracticeGraphScatter = {
+  atMs: Float64Array;
+  error: Float64Array;
+  originalCount: number;
+  sampled: false;
+};
+
+/** 종료 계산 결과. 전체 관측 청크·보정값·등록 자료는 포함하지 않는다. */
+export type PracticeGraphDataV4 = PracticeGraphDataBody & {
+  graphFormatVersion: 4;
+  features: PrecisionFeatures;
+  judgeMode: PracticeJudgeMode;
+  displayEndMs: number | null;
+  scatter: { pitch: PracticeGraphScatter; timing: PracticeGraphScatter };
+};

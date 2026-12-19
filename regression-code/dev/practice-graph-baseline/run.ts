@@ -30,15 +30,19 @@ function main(): void {
   const results: Record<string, unknown> = {}, metrics: unknown[] = [];
   for (const fixture of baselineFixtures()) {
     const session = createPracticeGraphSession(fixture.timeline, fixture.mode);
-    let peak = 0;
+    let peak = 0, peakRecordBytes = 0, peakRecordCapacity = 0;
     for (const item of fixture.observations) {
       session.observe(item.seconds, item.sample);
       peak = Math.max(peak, session.getBufferedSampleCount());
+      peakRecordBytes = Math.max(peakRecordBytes, session.getRecordStats().usedBytes);
+      peakRecordCapacity = Math.max(peakRecordCapacity, session.getRecordStats().allocatedBytes);
     }
     const data = session.finish();
     assert.ok(isPracticeGraphData(data), fixture.name);
     assert.deepEqual(structuredClone(data), data);
-    results[fixture.name] = { summary: fixture.summary, data };
+    // 포맷 4의 새 필드는 별도 계산 검사에서 검증한다. 기존 모든 필드는 고정 포맷 3과 대조한다.
+    const { scatter, judgeMode, displayEndMs, ...legacy } = data;
+    results[fixture.name] = { summary: fixture.summary, data: { ...legacy, graphFormatVersion: 3 } };
     if (measure) {
       const observeTotals: number[] = [], calls: number[] = [], finishes: number[] = [], disposals: number[] = [];
       // 한 번 예열하고 5회 측정한다. 생성·검증·JSON 변환은 측정 구간 밖이다.
@@ -58,6 +62,7 @@ function main(): void {
       }
       metrics.push({ name: fixture.name, attempts: fixture.observations.length, rows: data.rows.atMs.length,
         features: data.features.atMs.length, dtoBytes: getPracticeGraphByteLength(data), peakBufferedReferences: peak,
+        peakRecordUsedBytes: peakRecordBytes, peakRecordAllocatedBytes: peakRecordCapacity,
         observeTotalMs: distribution(observeTotals), observeCallMs: distribution(calls), finishMs: distribution(finishes), disposeMs: distribution(disposals) });
     }
   }
@@ -68,7 +73,7 @@ function main(): void {
     const report = { node: process.version, platform: platform(), cpu: cpus()[0]?.model,
       sourceCommit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
       recordedAt: new Date().toISOString(), repeats: 5, warmups: 1,
-      scope: "Node synthetic prebuilt judge results; excludes microphone, target search, rendering, realtime frame/GC profiling. Timers add overhead. dispose is current legacy behavior.", metrics };
+      scope: "Node synthetic prebuilt judge results; excludes microphone, target search, rendering, realtime frame/GC profiling. Timers add overhead. Current dispose releases records without calculation; legacy baseline includes flush.", metrics };
     const output = capture ? "node-baseline.json" : "node-latest.json";
     writeFileSync(fileURLToPath(new URL(`./${output}`, import.meta.url)), JSON.stringify(report, null, 2) + "\n");
     console.log(JSON.stringify(report, null, 2));

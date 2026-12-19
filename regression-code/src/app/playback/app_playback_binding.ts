@@ -21,6 +21,7 @@ import type { AppNotePreviewRuntime } from "./app_note_preview";
 import type { YoutubePlaybackControl } from "../youtube/youtube_binding";
 import {
   createEmptyGameScoreSummary,
+  canChangeGameSync,
   isGameModeLocked,
   type GameEffectBonusResult,
   type GamePitchFrame,
@@ -479,7 +480,7 @@ export function bindPlaybackControls(
    * - 반환값 : finished 처리를 수행했으면 true
    */
   const finishPracticePlayback = (state: AppState): boolean => {
-    if (state.gameMode.kind !== "playing") {
+    if (state.gameMode.kind !== "playing" || session.getState().gameMode.kind !== "playing") {
       return false;
     }
 
@@ -592,6 +593,7 @@ export function bindPlaybackControls(
    */
   const setDisplayOffset = (offsetMs: number): void => {
     const state = session.getState();
+    if (!canChangeGameSync(state)) return;
     const nextState = { ...state, gameDisplayOffsetMs: saveGameDisplayOffsetMsToLocalStorage(offsetMs) };
     session.setState(nextState);
     syncGameModeUi(dom, nextState);
@@ -641,6 +643,8 @@ export function bindPlaybackControls(
   };
   // capture 단계에서 정지시켜 game binding이 설정창을 열기 전에 악보 소리를 차단한다.
   dom.gameSyncButton.addEventListener("click", () => {
+    // capture 단계에서도 잠금을 먼저 확인하여 pause·세대 변경을 막는다.
+    if (!canChangeGameSync(session.getState())) return;
     syncPauseGeneration += 1;
     pausePlaybackForSync();
   }, { capture: true });
@@ -768,7 +772,8 @@ export function bindPlaybackControls(
       const endMs = (practiceRange.enabled ? practiceRange.endSeconds : mapper.getDurationSeconds()) * 1000;
       if (endMs > startMs) {
         practiceGraph = createPracticeGraphSession(buildPracticeGraphTimeline(currentState.analysis,
-          currentState.activeTrackIds, mapper, { startMs, endMs }), currentState.practiceJudgeMode);
+          currentState.activeTrackIds, mapper, { startMs, endMs }), currentState.practiceJudgeMode,
+          currentState.gameSyncOffsetMs, currentState.gameDisplayOffsetMs);
       }
     } catch (error) {
       graphFailed = true;

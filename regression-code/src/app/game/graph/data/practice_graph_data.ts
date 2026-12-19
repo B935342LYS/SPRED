@@ -14,10 +14,10 @@ function finite(value: unknown): value is number { return typeof value === "numb
 /**
  * 저장/복원 그래프의 자료형·범위·상태 조합을 검증한다.
  * - 인수 : value : structured clone으로 읽거나 생성한 데이터
- * - 반환값 : 지원하는 포맷 1/2/3인지 여부
+ * - 반환값 : 지원하는 포맷 1/2/3/4인지 여부
  */
 export function isPracticeGraphData(value: unknown): value is PracticeGraphData {
-  if (!isObject(value) || ![1, 2, 3].includes(value.graphFormatVersion as number) ||
+  if (!isObject(value) || ![1, 2, 3, 4].includes(value.graphFormatVersion as number) ||
       !finite(value.rangeStartMs) || !finite(value.rangeEndMs) || value.rangeStartMs < 0 || value.rangeEndMs <= value.rangeStartMs ||
       typeof value.timingEnabled !== "boolean" || typeof value.displayCompressed !== "boolean" || typeof value.featuresCompressed !== "boolean" ||
       !isObject(value.rows) || !isObject(value.features)) return false;
@@ -57,7 +57,7 @@ export function isPracticeGraphData(value: unknown): value is PracticeGraphData 
   for (let i = 0; i < data.rows.atMs.length; i += 1) {
     const r = data.rows;
     const point = r.rowKind[i] === 0;
-    if (data.graphFormatVersion === 3 && !point) return false;
+    if (data.graphFormatVersion >= 3 && !point) return false;
     if (!point && r.rowKind[i] !== 1) return false;
     if (point ? r.startMs[i] !== r.atMs[i] || r.endMs[i] !== r.atMs[i] : r.endMs[i] <= r.startMs[i]) return false;
     let present = 0;
@@ -67,7 +67,7 @@ export function isPracticeGraphData(value: unknown): value is PracticeGraphData 
       if (state === STATE.absent) { if (first !== 0 || last !== 0) return false; continue; }
       present += 1;
       if (series === "timing" && !data.timingEnabled) return false;
-      if (data.graphFormatVersion === 3 && state !== STATE.valid) return false;
+      if (data.graphFormatVersion >= 3 && state !== STATE.valid) return false;
       if (point) {
         if ((state !== STATE.valid && state !== (STATE.valid | STATE.breakBefore)) || first !== last) return false;
       } else if (state === STATE.interpolated) {
@@ -86,6 +86,36 @@ export function isPracticeGraphData(value: unknown): value is PracticeGraphData 
     if (f.minimum[i] > 10000 || f.count[i] === 0 || (f.kind[i] & ~19) !== 0 ||
         (f.kind[i] >= 16 && !data.featuresCompressed) || f.series[i] > 1 || (!data.timingEnabled && f.series[i] === 1)) return false;
   }
+  if (value.graphFormatVersion === 4) {
+    if (!["easy", "standard", "pro"].includes(value.judgeMode as string) ||
+        value.timingEnabled !== (value.judgeMode !== "easy") || !isObject(value.scatter) ||
+        (value.displayEndMs !== null && (!finite(value.displayEndMs) || value.displayEndMs < 0 || value.displayEndMs >= duration))) return false;
+    const buffers = new Set<ArrayBufferLike>();
+    for (const array of [...Object.values(data.rows), ...Object.values(data.features)]) {
+      if (buffers.has(array.buffer)) return false;
+      buffers.add(array.buffer);
+    }
+    let last = -1;
+    for (const series of ["pitch", "timing"] as const) {
+      const points = value.scatter[series];
+      if (!isObject(points) || !(points.atMs instanceof Float64Array) || !(points.error instanceof Float64Array) ||
+          points.atMs.length !== points.error.length || points.originalCount !== points.atMs.length || points.sampled !== false ||
+          (series === "timing" && !data.timingEnabled && points.atMs.length !== 0)) return false;
+      for (const array of [points.atMs, points.error]) {
+        if (!(array.buffer instanceof ArrayBuffer) || array.byteOffset !== 0 || array.byteLength !== array.buffer.byteLength || buffers.has(array.buffer)) return false;
+        buffers.add(array.buffer);
+      }
+      for (let i = 0; i < points.atMs.length; i++) {
+        const at = points.atMs[i], error = points.error[i];
+        if (!Number.isFinite(at) || at < 0 || at >= duration || (i > 0 && at <= points.atMs[i - 1]) ||
+            !Number.isFinite(error) || (series === "pitch" ? error < -600 || error >= 600 : Math.abs(error) > 500)) return false;
+        last = Math.max(last, at);
+      }
+    }
+    for (const at of data.rows.atMs) last = Math.max(last, at);
+    // 압축 전의 마지막 시각을 보존한다. 압축 후 남은 점보다 앞설 수 없다.
+    if (last < 0 ? value.displayEndMs !== null : value.displayEndMs === null || (value.displayEndMs as number) < last) return false;
+  } else if ("scatter" in value || "judgeMode" in value || "displayEndMs" in value) return false;
   return true;
 }
 
@@ -102,7 +132,7 @@ export function canConnectPracticeGraphPoints(data: PracticeGraphData, series: P
   if (!Number.isInteger(left) || !Number.isInteger(right) || left < 0 || right <= left || right >= r.atMs.length ||
       r.rowKind[left] !== 0 || r.rowKind[right] !== 0 ||
       (r[`${series}State`][left] & 3) !== STATE.valid || r[`${series}State`][right] !== STATE.valid) return false;
-  if (data.graphFormatVersion === 3) return true;
+  if (data.graphFormatVersion >= 3) return true;
   if ((r[`${series}State`][right] & STATE.breakBefore) !== 0) return false;
   // 비인접 점을 조회해도 중간의 실제 단절을 건너뛰지 않는다.
   for (let i = left + 1; i < right; i += 1) {
@@ -122,5 +152,7 @@ export function canConnectPracticeGraphPoints(data: PracticeGraphData, series: P
 
 /** 배열의 논리 용량을 센다. - 인수 : data : 최종 데이터. - 반환값 : 메타데이터와 DB 비용을 제외한 bytes. */
 export function getPracticeGraphByteLength(data: PracticeGraphData): number {
-  return [...Object.values(data.rows), ...Object.values(data.features)].reduce((sum, array) => sum + array.byteLength, 0);
+  const trendBytes = [...Object.values(data.rows), ...Object.values(data.features)].reduce((sum, array) => sum + array.byteLength, 0);
+  return trendBytes + (data.graphFormatVersion === 4 ?
+    data.scatter.pitch.atMs.byteLength + data.scatter.pitch.error.byteLength + data.scatter.timing.atMs.byteLength + data.scatter.timing.error.byteLength : 0);
 }

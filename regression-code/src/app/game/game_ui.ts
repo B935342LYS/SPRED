@@ -11,6 +11,7 @@ import { renderPracticeGraph } from "./graph/render/practice_graph_ui";
 import {
   type GamePitchFrame,
   type GameScoreSummary,
+  canChangeGameSync,
   formatGameSyncOffsetMs,
   getGameScoreSummary,
   isFullComboSummary,
@@ -67,6 +68,7 @@ export function syncGameModeUi(dom: AppDom, state: AppState): void {
       : formatGameStatus(state);
 
   dom.gamePanel.dataset.state = state.gameMode.kind;
+  dom.gameSyncButton.disabled = !canChangeGameSync(state);
   dom.gamePanel.dataset.judgeMode = state.practiceJudgeMode;
   dom.gameStatus.textContent = statusText;
   dom.gameStatus.title = statusText;

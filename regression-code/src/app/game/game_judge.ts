@@ -234,14 +234,17 @@ export function judgeGameScoringSample(
   const thresholds = JUDGE_THRESHOLDS[judgeMode];
   let selectedTarget: GameJudgeTarget | null = null;
   let selectedErrorCent = Number.POSITIVE_INFINITY;
+  let selectedSignedErrorCent = 0;
 
   // 동시에 여러 active note가 있으면 pitch class 오차와 현재 note 구간 우선순위로 target 하나를 선택한다.
   for (const target of targets) {
     const targetCent = target.targetMidi * 100 + target.targetCentOffset;
-    const errorCent = calculatePitchClassErrorCent(inputCent, targetCent);
+    const signedErrorCent = calculateSignedPitchClassErrorCent(inputCent, targetCent);
+    const errorCent = Math.abs(signedErrorCent);
 
     if (isPreferredJudgeTarget(target, errorCent, selectedTarget, selectedErrorCent, scoreSeconds, timing, thresholds)) {
       selectedErrorCent = errorCent;
+      selectedSignedErrorCent = signedErrorCent;
       selectedTarget = target;
     }
   }
@@ -273,6 +276,7 @@ export function judgeGameScoringSample(
     pitchAccuracy,
     rawPitchLabel: pitchLabel,
     selectedErrorCent,
+    selectedSignedErrorCent,
     matchedOffsetMs: timingMatch.matchedOffsetMs,
     label,
     status: label === "Miss" ? "miss" : "hit",
@@ -942,13 +946,16 @@ function getTimingAccuracySum(summary: GameScoreSummary): number {
 }
 
 /**
- * 두 cent pitch 사이의 pitch class 기준 최소 오차를 계산한다.
+ * 두 cent pitch 사이의 부호 있는 최소 오차를 계산한다. 절댓값은 기존 최소 거리와 같다.
  * - 인수 : inputCent : 입력 pitch의 절대 cent 값
  * - 인수 : targetCent : target pitch의 절대 cent 값
- * - 반환값 : 0 이상 600 이하의 pitch class 오차 cent
+ * - 반환값 : -600 이상 600 미만의 오차 cent. 정확한 옥타브는 양의 0
  */
-function calculatePitchClassErrorCent(inputCent: number, targetCent: number): number {
-  const wrapped = Math.abs(inputCent - targetCent) % 1200;
-
-  return Math.min(wrapped, 1200 - wrapped);
+function calculateSignedPitchClassErrorCent(inputCent: number, targetCent: number): number {
+  const wrapped = (inputCent - targetCent) % 1200;
+  const magnitude = Math.abs(wrapped);
+  if (magnitude === 0) return 0;
+  if (magnitude === 600) return -600;
+  if (magnitude < 600) return wrapped;
+  return wrapped > 0 ? -(1200 - magnitude) : 1200 - magnitude;
 }

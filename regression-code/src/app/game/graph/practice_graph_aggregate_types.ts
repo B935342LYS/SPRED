@@ -7,7 +7,7 @@ export type PracticeGraphSeries = "pitch" | "timing";
 export type PracticeGraphSample = Readonly<{
   sequence: number;
   atMs: number;
-  targetKey: string;
+  targetKey: string | number;
   accuracy: number;
   rawError?: number | null;
   errorSource?: "measured" | "trem";

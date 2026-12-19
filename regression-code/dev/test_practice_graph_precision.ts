@@ -10,7 +10,7 @@ import type { PracticeGraphData } from "../src/app/game/graph/practice_graph_dis
 /** 오차와 관측을 독립 지정한다. - 인수 : atMs : 시각. - 인수 : error : 음정 오차. - 반환값 : 판정. */
 function sample(atMs: number, error = 0): GameScoringSampleResult {
   return { targetEventId: `n${atMs}`, targetStartSeconds: 0, trackId: "basic", scoreSeconds: atMs / 1000,
-    targetMidi: 69, targetCentOffset: 0, selectedErrorCent: error, matchedOffsetMs: -100,
+    targetMidi: 69, targetCentOffset: 0, selectedErrorCent: error, selectedSignedErrorCent: error === 600 ? -600 : error, matchedOffsetMs: -100,
     pitchAccuracy: 1, rawPitchLabel: error >= 200 ? "Miss" : error >= 100 ? "Bad" : error >= 50 ? "Ok" : "Perfect",
     label: "Perfect", status: "hit", scoreEligible: true, scoreBlockedReason: null, scoreContribution: 100,
     timing: { kind: "early", offsetMs: -100 }, timingOnsetId: atMs, timingJudgedEventId: `n${atMs}` };
@@ -36,7 +36,7 @@ bridged.observe(0.2, sample(200, 50));
 bridged.observe(0.3, sample(300, 100));
 const data = bridged.finish();
 assert.equal(isPracticeGraphData(data), true);
-assert.equal(data.graphFormatVersion, 3);
+assert.equal(data.graphFormatVersion, 4);
 assert.deepEqual(points(data, "pitch").map(p => p.value), [5667, 5667, 5667]);
 assert.ok(data.rows.rowKind.every(kind => kind === 0));
 assert.equal("axisKind" in data, false);
@@ -70,7 +70,7 @@ assert.equal(canConnectPracticeGraphPoints(restData, "timing", timingPoints[3].i
 const failures = createPracticeGraphSession(timeline, "standard");
 for (const [at, error] of [[0, 200], [100, 600], [200, 500]]) failures.observe(at / 1000, sample(at, error));
 const featureData = failures.finish();
-assert.ok(featureData.graphFormatVersion === 3);
+assert.ok(featureData.graphFormatVersion === 4);
 const featureIndex = Array.from(featureData.features.series).findIndex((v, i) => v === 0 && featureData.features.kind[i] === 0);
 assert.ok(featureIndex >= 0);
 assert.equal(featureData.features.atMs[featureIndex], 0);

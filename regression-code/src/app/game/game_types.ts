@@ -10,6 +10,20 @@ export const MAX_GAME_SYNC_OFFSET_MS = 500;
 export const GAME_SYNC_OFFSET_STEP_MS = 10;
 
 /**
+ * Sync 설정의 UI·진입·저장 경로에 같은 상태 조건을 적용한다.
+ * - 인수 : state : Practice 상태와 작업/출력 오류 상태
+ * - 반환값 : 설정 진입과 두 보정값 변경을 허용하는지 여부
+ */
+export function canChangeGameSync(state: {
+  gameMode: { kind: GameModeState["kind"] };
+  busy: { kind: string };
+  outputSyncError?: unknown;
+}): boolean {
+  return state.busy.kind === "idle" && state.outputSyncError === undefined &&
+    (state.gameMode.kind === "off" || state.gameMode.kind === "ready");
+}
+
+/**
  * 입력 Sync와 독립적인 화면 보정값을 1ms 단위의 -500~+500ms로 제한한다.
  * - 인수 : value : 화면 보정 ms 값
  * - 반환값 : 유효한 화면 보정값. 비정상 입력은 기본값 0ms
@@ -131,6 +145,8 @@ export type GameScoringSampleResult = {
   pitchAccuracy: number;
   // 타이밍 강등과 Trem Perfect 완화를 적용하기 전의 순수 음정 판정이다.
   selectedErrorCent: number;
+  // 선택된 대상의 pitch-class 부호 오차. 반옥타브는 -600으로 통일한다.
+  selectedSignedErrorCent: number;
   matchedOffsetMs: number | null;
   rawPitchLabel: "Perfect" | "Ok" | "Bad" | "Miss";
   label: "Perfect" | "Ok" | "Bad" | "Miss";

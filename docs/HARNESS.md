@@ -346,7 +346,8 @@ Extensions:
 - `docs/3.17-practice-accuracy-graph-spec.md` — Practice 채점 개편, 결과 그래프, 기록 저장 설계
 - `docs/3.17.3-practice-line-graph-revision-spec.md` — 현행 포맷 3·고정 선형 Trend·화면용 대표점 축소 명세. 로컬 구현 완료.
 - `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation 전환과 부호 오차 수집·저장·병목 검토. 확정 정책과 미결 세부값을 구분한 구현 전 명세.
-- `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~1 완료, 다음 단계 2.
+- `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~5 완료, 다음 단계 6.
+- `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
 - `docs/3.17.6-practice-graph-record-contract.md` — 단계 0 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선, Node/브라우저 측정. 새 제품 계약은 미적용.
 - `docs/3.3-third-extension-candidate-spec.md`
 
@@ -356,7 +357,7 @@ Appendix:
 ## 6. Document Status
 
 `feature-draft`
-- `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0 기준선·계약 및 단계 1 경로 정리 완료, 단계 2~6 미착수.
+- `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0~4 구현과 단계 5 성능 비교·확인된 병목 개선 완료. 단계 6 미착수.
 - `3.17.6-practice-graph-record-contract.md` — 단계 0 확정 구현 계약·검증 기록. 신규 포맷/수집기는 아직 제품 미적용.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 추가의 확정 정책 및 구현 전 검토. 기준 축 범위·부호·Trem/Easy·화면 전환·경계선을 확정했다. 내부 여백 수치·표본 상한·초과 정책 등은 미결이며 제품 미적용.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
@@ -453,6 +454,35 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-19 Practice 그래프 단계 5 완료 — 성능 비교·병목 개선
+
+- 같은 Chrome/입력에서 기존 streaming/SVG와 공통 기록/Canvas를 비교했다. 3분/1시간/2시간/6시간, CPU 제한 없음/4배 제한의 원자료를 보존했다. 비교 도구는 기준 커밋을 `.agents/tmp/practice-perf/`로 추출하며 사용자 작업 트리와 최초 기준선은 변경하지 않는다. [3.17.7 보고서](3.17.7-practice-graph-performance-report.md), [3.17.5 13절](3.17.5-practice-graph-architecture-plan.md#13-단계-5-완료--2026-12-19)을 따른다.
+- 수집 누적은 기존 대비 약 9~10분의 1로 감소했다. 거대한 Canvas path 병목을 256점 묶음 그리기로 개선하여 2시간 음정 전환을 약 1351→15ms로 줄였다. 모든 표본을 유지한다. 종료 루프의 열 선택도 청크당 한 번으로 옮겼다. 기존 Trend/점수 결과는 동일하다.
+- 2시간 기준 원본 배열 할당 약 2.69MB, 최종 DTO 약 1.13MB이며 JS heap은 별도다. 20회 열기/전환/닫기 후 결과 해제·강제 GC에서 backing/JS heap은 base 부근으로 돌아왔다. 개별 프레임/실제 마이크/자연 GC 지연과 동일한 검증이 아님을 보고서에 명시했다.
+- typecheck·test:game·test:practice-graph-baseline·build·test:practice-graph-browser 통과. 표본 상한/샘플링·비동기 API·Worker는 추가하지 않았다. 남은 긴 결과 동기 지연은 6시간 기준 종료 약 145ms, CPU 4배 제한 약 857ms다. 분할 처리에는 세션/취소/완료 대기 계약이 선행해야 한다.
+- 다음은 단계 6 정리·인계다. 장시간 비동기 분할과 실제 마이크/저사양 실기기 검증은 미완료로 유지한다. 커밋·배포 없음.
+
+### 2026-12-19 Practice 그래프 단계 4 완료 — 다음은 통합 성능 비교
+
+- 공통 Canvas에 Trend·Pitch Deviation·Timing Deviation을 구현하고 기본 Trend 드롭다운을 연결했다. 그래프 260px/조회 36px를 공유한다. 음정 ±240cent·타이밍 ±300ms의 고정 대칭 축에 모드별 판정 경계 숫자/색, 0선, 여백 안 선형 점과 초과 삼각형을 표시한다. 경계색은 상위 판정 목록에서 읽으며 타이밍 첫 경계는 Early/Late 방향을 구별한다.
+- Trend 실제 점 조회와 특이점 포커스/설명을 유지했다. 산점도는 점 조회·점별 DOM 없이 전체 실측을 그린다. Easy 타이밍·구포맷 자료 부재·빈 계열은 기존 고정 영역 안에서 안내한다. 대표점 캐시를 전환/크기 변경에도 재사용하며 포인터 조회는 Canvas를 재그리지 않는다. close/교체 시 listener·observer·예약 프레임·Canvas 버퍼를 해제한다.
+- typecheck·test:game·test:practice-graph-baseline·build·test:practice-graph-browser 통과. Canvas 명령/좌표/픽셀·구포맷·3분 밀집 자료·0/1점·Sync 및 완료/폐기 회귀를 확인했다. 320/768/1280px의 모든 그래프/Easy 안내에서 결과창 높이 불변, DPR 2와 viewport 변경의 backing store 갱신, 작은 화면/밀집 스크린샷을 확인했다. 상세 구현값·DPR 검증 한계는 [3.17.5 12절](3.17.5-practice-graph-architecture-plan.md#12-단계-4-완료--2026-12-19)을 따른다.
+- 다음 단계 5는 기존/새 수집·종료·렌더·전환·폐기 성능 비교와 확인된 병목 개선이다. 실제 마이크·heap/GC·프레임 및 종료 대기 성능 비교는 미수행이며 기존 측정 원자료는 보존했다. 단계 5~6 미착수, 커밋·배포 없음.
+
+### 2026-12-19 Practice 그래프 단계 3 완료 — 다음은 공통 Canvas·산점도 UI
+
+- 제품 세션을 연주 중 숫자 청크 기록 → 정상 완료 시 한 번 계산 → 원본 해제로 전환했다. 기존 평균·특이점 알고리즘을 재사용하고 산점도 실측 결과를 같은 순회에서 생성한다. Stop/reset은 계산 없이 폐기하며 이전 streaming 세션을 제품 분기로 유지하지 않는다.
+- 포맷 4·독립 산점도 버퍼·시작 모드/표시 끝 시각·검증/bytes 계산을 추가했다. 구포맷 1~3 해독은 유지한다. Trend 대표점 선정은 calculate에서 결과당 한 번 수행하고 SVG가 인덱스를 재사용한다. 상세 파일·검증은 [3.17.5 11절](3.17.5-practice-graph-architecture-plan.md#11-단계-3-완료--2026-12-19)을 따른다.
+- typecheck·test:game·test:practice-graph-baseline·build·test:practice-graph-browser 통과. 기존 8개 Trend/점수 전 필드 불변, 산점도 전 값·원본 해제 후 결과 유효·대표점 캐시·포맷 거부 검사를 확인했다. 브라우저에서 연주 중 계산 0회, 자연/구간 종료 각각 1회, 중복 종료/Stop 추가 계산 0회를 확인했다.
+- 다음 단계 4는 공통 Canvas·드롭다운·경계선·고정 높이·Easy 안내다. 현재 화면은 기존 SVG이며 산점도 데이터만 준비된 상태다. 실제 마이크·heap/GC·프레임 및 종료 대기 성능 비교는 미수행이다. 단계 4~6 미착수, 커밋·배포 없음.
+
+### 2026-12-19 Practice 그래프 단계 2 완료 — 다음은 종료 계산·포맷 4
+
+- Sync 공통 허용 조건을 버튼·창 진입·Input/Display 저장·캡처 단계에 적용했다. off/ready 외 요청은 pause·카운트다운·보정값·저장에 부수 효과 없이 차단한다. 판정 결과에 `[-600,600)` 부호 오차를 추가하고 기존 절댓값 판정·대상 선택·점수를 보존했다.
+- 37bytes/슬롯 청크 기록기와 봉인 읽기 뷰를 `graph/data/practice_graph_record.ts`, `graph/practice_graph_record_types.ts`에 추가했다. 8개 기존 입력 fixture와 부호·상태·중복 제거·경계·용량·seal/dispose 검사를 통과했다. 상세 파일/검증 기록은 [3.17.5 10절](3.17.5-practice-graph-architecture-plan.md#10-단계-2-완료--2026-12-19)을 따른다.
+- Node 24.22.3에서 typecheck·test:game·test:practice-graph-baseline·build, Chrome에서 test:practice-graph-browser 통과. 기존 8개 Trend DTO/점수 기준선 불변. Sync 차단/허용·저장·Pause/Resume·Stop 후 재설정과 기존 그래프 검사를 확인했다. 실제 마이크·heap/GC·프레임 성능은 미검증이다.
+- 새 기록기는 아직 dev 비교 검사에서만 사용하며 제품의 기존 streaming/포맷 3/SVG는 유지한다. 다음 단계 3에서 종료 계산·포맷 4를 구현하고 제품 수집을 전환한다. 정상 완료 계산 1회·Stop/reset 계산 0회·원본 해제 후 결과 독립성도 이때 검증한다. 단계 3~6 미착수, 커밋·배포 없음.
 
 ### 2026-12-19 Practice 그래프 단계 1 완료 — 다음은 Sync 잠금·공통 기록
 

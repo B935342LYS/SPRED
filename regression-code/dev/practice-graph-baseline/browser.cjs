@@ -1,4 +1,4 @@
-/** 현재 SVG 렌더의 최초 구성·강제 layout 비용을 고정 fixture로 측정한다. */
+/** 현재 Canvas Trend의 최초 구성·강제 layout 비용을 고정 fixture로 측정한다. */
 const assert = require('node:assert/strict');
 const { writeFileSync, existsSync } = require('node:fs');
 const { join } = require('node:path');
@@ -49,7 +49,7 @@ async function main() {
     await page.waitForFunction(() => document.querySelectorAll('.practice-graph').length === 0);
     assert.deepEqual(errors, []);
     const report = { recordedAt: new Date().toISOString(), browser: browser.version(), viewport: { width: 1280, height: 900 },
-      scope: 'Headless Chrome, Vite dev, static SVG render and forced layout; excludes paint/composite, microphone, realtime frames, heap/GC measurement.', ...measured };
+      scope: 'Headless Chrome, Vite dev, Canvas Trend setup/draw and forced layout; excludes paint/composite completion, microphone, realtime frames, heap/GC measurement. Historical baseline used SVG.', ...measured };
     writeFileSync(destination, JSON.stringify(report, null, 2) + '\n');
     console.log(JSON.stringify(report, null, 2));
   } finally { await browser.close(); }
