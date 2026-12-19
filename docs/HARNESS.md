@@ -347,6 +347,7 @@ Extensions:
 - `docs/3.17.3-practice-line-graph-revision-spec.md` — 현행 포맷 3·고정 선형 Trend·화면용 대표점 축소 명세. 로컬 구현 완료.
 - `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation 전환과 부호 오차 수집·저장·병목 검토. 확정 정책과 미결 세부값을 구분한 구현 전 명세.
 - `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~5 완료, 다음 단계 6.
+- `docs/3.18-practice-pre-storage-refactoring.md` — 저장 전 구조 개선 적용 완료: Trend 세 배열, 검증/용량, 독립 결과, 모드 배율. 저장은 후속.
 - `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
 - `docs/3.17.6-practice-graph-record-contract.md` — 단계 0 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선, Node/브라우저 측정. 새 제품 계약은 미적용.
 - `docs/3.3-third-extension-candidate-spec.md`
@@ -357,7 +358,7 @@ Appendix:
 ## 6. Document Status
 
 `feature-draft`
-- `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0~4 구현과 단계 5 성능 비교·확인된 병목 개선 완료. 단계 6 미착수.
+- `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0~6 완료. UI 안정화 후 구포맷 지원 제거와 코드 정리까지 완료. 저장 미착수.
 - `3.17.6-practice-graph-record-contract.md` — 단계 0 확정 구현 계약·검증 기록. 신규 포맷/수집기는 아직 제품 미적용.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 추가의 확정 정책 및 구현 전 검토. 기준 축 범위·부호·Trem/Easy·화면 전환·경계선을 확정했다. 내부 여백 수치·표본 상한·초과 정책 등은 미결이며 제품 미적용.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
@@ -454,6 +455,42 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-19 3.18 저장 전 구조 개선 완료
+
+- [3.18 8절](3.18-practice-pre-storage-refactoring.md#8-구현-완료인계--2026-12-19)에 구현 파일·검사·배열 크기·후속 범위를 기록했다. 현재 Trend는 atMs/value/series로 11bytes/행이며 포맷 4만 지원한다. 명시적 필드 목록을 검증/용량 계산에 공유한다.
+- 연주 시작마다 작은 스냅샷을 만들고 Pause/Resume 유지·Stop/완료 해제를 적용했다. `game/result/`에서 순수 결과 생성과 표시를 분리했으며 재열람은 현재 AppState를 읽지 않는다. 그래프 버퍼를 추가 복제하지 않고 결과가 소유한다.
+- Easy 0.8 / Standard 1 / Pro 1.5 배율을 원점수에 마지막 한 번 적용한다. 원점수 100.4 → 80/100/151. judgeVersion은 첫 저장용 기준 1이며 결과에 확정한다. 원점수·정확도·보너스 산식은 불변이다.
+- typecheck·test:game·8개 고정 기준선·build·Chrome 브라우저 회귀 통과. 악보 변경 후 결과 재열람·모드 숨김 복원·그래프 초기화 실패에도 점수 보존·스냅샷 수명을 검사했다. 한영 매뉴얼과 3.2/3.17/3.17.1/3.17.6을 갱신했다.
+- 다음은 저장 정책/전체 레코드 경계 구체화 및 IndexedDB다. 실제 DB 크기·자동 저장·순위·재시도·배포·커밋은 미착수다. 이번 변경의 실제 마이크/장시간 성능 재측정은 하지 않았다. 과거 측정값은 보존했다.
+
+
+### 2026-12-19 저장 전 구조 개선 정책 확정 — 구현 전
+
+- [3.18](3.18-practice-pre-storage-refactoring.md)을 검토하고 사용자 승인을 반영했다. 다음 작업은 Trend 세 배열·검증기 동시 정리 → 모드 배율/최종 점수 확정 → 독립 결과 생성/결과창 연결이다. IndexedDB는 이후 단계다.
+- 새 연주가 실제 시작될 때 작은 조건 스냅샷을 매번 만들며 비교 캐시는 두지 않는다. Pause/Resume에서는 유지한다. 그래프 실패와 독립적으로 연주 정보를 보관한다.
+- 확정 그래프는 추가 깊은 복사 없이 결과가 소유한다. UI는 읽기만 하고 정상/자료 없음/오류를 구분한다. 당시 judgeVersion은 결과 생성 시 확정한다.
+- 이번 갱신은 문서 확정이며 코드 구현·저장·배포는 하지 않았다. 현재 제품 구현 상태는 아래 단계 6 완료 기록을 따른다.
+
+
+### 2026-12-19 Practice 단계 6 완료 — 안정화 확인·코드 정리
+
+- 사용자 실연에서 체감 지연·메모리 문제가 없다는 피드백 및 최신 UI가 안정되었다는 평가를 기록했다. 구현/화면 상태는 아래 UI 조정 기록을 따른다.
+- 최신 사용자 승인으로 **Practice 그래프 포맷 4만 지원**한다. 구포맷 1~3·보간·범위 압축·선 연결 헬퍼와 상수 0을 반환하던 호환 API를 제거했다. 이전 “구포맷 해독 보존” 요구는 폐기했다. 다른 악보/import 호환 정책은 변경하지 않았다.
+- 표시 수집기에서 포맷 분기를 제거하고, 종료 계산 한 곳에서 최종 DTO를 조립한다. 현재 배열 계약·평균·특이점·점수는 유지한다. 기준선/성능 원자료는 dev에 보존한다.
+- typecheck/build·test:game·8개 전체 DTO/점수 기준선·Chrome 브라우저 회귀 통과. 실제 사용자 관찰과 자동 검증의 범위를 구분한다. 상세는 [3.17.5 15절](3.17.5-practice-graph-architecture-plan.md#15-단계-6-완료--ui-안정화-기록구포맷-정리-2026-12-19).
+- **다음: 저장 정책 구체화 및 IndexedDB 구현. 현재 저장 미착수, 커밋·배포 없음.** 긴 합성 부하의 동기 지연·저사양/자연 GC 한계는 3.17.7에 남긴다.
+
+
+### 2026-12-19 Practice 그래프 UI 세부 조정 완료
+
+- 추가 요청: 음정 선 2.5px/타이밍 1.5px, 특이점 툴팁을 시점·오차 종류·오차량으로 간소화, Trend 조회 세로선/실제 관측점 강조를 반영했다. 고정 DOM으로 강조하여 전체 Canvas 재그리기는 하지 않는다. 세 그래프의 틀 자체는 좌우 44px로 중앙 정렬한다. 3.17.3 마지막 절을 따른다.
+
+- 사용자 실연에서 체감 지연이 없고 메모리도 괜찮다는 피드백 후 저장 구현 전 UI를 조정했다. Graph·영어 표기, 범례 행 우측의 작은 드롭다운, 산점도 하단 문구 및 y축 중복 단위 제거, 타이밍 첫 양·음 경계 파란색 통일을 반영했다.
+- 선의 돌출은 Canvas clip으로 제한하고, 대응 Trend 값이 없는 특이점 띠를 테두리 내부로 옮겼다. 그래프 260px/조회 공간 36px 및 세 화면 높이는 유지한다.
+- build·8개 그래프/점수 기준선·브라우저 회귀 통과. 320/768/1280px 배치/높이와 틀 외부 픽셀 부재를 검사했다. 상세는 [3.17.5 14절](3.17.5-practice-graph-architecture-plan.md#14-저장-구현-전-ui-조정--2026-12-19), 정책은 3.17.4 마지막 UI 조정을 따른다.
+- 수집·계산·판정 계약은 유지했다. 저장 구현/단계 6·커밋·배포는 미착수다. 아래 단계별 기록은 당시 결과이며 이번 UI 결정이 이전 표시 정책보다 우선한다.
+
 
 ### 2026-12-19 Practice 그래프 단계 5 완료 — 성능 비교·병목 개선
 

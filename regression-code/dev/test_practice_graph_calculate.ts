@@ -53,7 +53,7 @@ for (const fixture of baselineFixtures()) {
     assert.equal(result.scatter[series].originalCount, expected[series].atMs.length);
     assert.equal(result.scatter[series].sampled, false);
   }
-  assert.equal(getPracticeGraphByteLength(result), 35 * result.rows.atMs.length + 37 * result.features.atMs.length +
+  assert.equal(getPracticeGraphByteLength(result), 11 * result.rows.atMs.length + 37 * result.features.atMs.length +
     16 * (expected.pitch.atMs.length + expected.timing.atMs.length));
   assert.strictEqual(preparePracticeGraphTrend(result), preparePracticeGraphTrend(result));
   assert.deepEqual(preparePracticeGraphTrend(result), preparePracticeGraphTrend(cloned));
@@ -74,8 +74,8 @@ for (const mutate of [
   (d: PracticeGraphDataV4) => { d.judgeMode = "easy"; },
   (d: PracticeGraphDataV4) => { d.displayEndMs = null; },
   (d: PracticeGraphDataV4) => { d.displayEndMs = d.rangeEndMs - d.rangeStartMs; },
-  (d: PracticeGraphDataV4) => { d.rows.rowKind[0] = 1; },
-  (d: PracticeGraphDataV4) => { d.rows.pitchEnd = d.rows.pitch; },
+  (d: PracticeGraphDataV4) => { d.rows.series[0] = 2; },
+  (d: PracticeGraphDataV4) => { d.rows.series = new Uint8Array(d.rows.value.buffer); },
 ]) {
   const invalid: PracticeGraphDataV4 = structuredClone(measured); mutate(invalid); assert.equal(isPracticeGraphData(invalid), false);
 }
@@ -112,3 +112,23 @@ cancelled.observe(1, fixtureSample); cancelled.dispose();
 assert.equal(cancelled.getRecordStats().allocatedBytes, 0);
 assert.throws(() => cancelled.finish(), /closed/);
 console.log("Practice graph calculation: scatter equivalence, independent buffers, format 4, representative cache, lifecycle passed.");
+
+// 추가 속성은 null/숫자여도 예외 없이 거부하고 용량 집계는 정의한 배열만 사용한다.
+for (const group of ["rows", "features", "pitch", "timing"] as const) for (const extra of [null, 5, new Uint8Array(1)]) {
+  const changed: PracticeGraphDataV4 = structuredClone(measured);
+  const target = group === "rows" || group === "features" ? changed[group] : changed.scatter[group];
+  Object.assign(target, { extra });
+  assert.equal(isPracticeGraphData(changed), false);
+  assert.equal(getPracticeGraphByteLength(changed), getPracticeGraphByteLength(measured));
+}
+assert.equal(isPracticeGraphData(new Proxy({}, { get() { throw new Error("broken"); } })), false);
+const pair = createPracticeGraphDisplayCollector(0, 100, true);
+pair.addPoint({ series: "timing", atMs: 0, rawAccuracy: 0, shortMean: null, breakBefore: false });
+pair.addPoint({ series: "pitch", atMs: 0, rawAccuracy: 0, shortMean: null, breakBefore: false });
+const sameTime = pair.finish();
+assert.deepEqual(Array.from(sameTime.rows.series), [0, 1]);
+assert.deepEqual(Array.from(sameTime.rows.value), [0, 0]);
+assert.equal(sameTime.displayEndMs, 0);
+assert.ok(isPracticeGraphData(sameTime));
+const reversed = structuredClone(sameTime); reversed.rows.series.reverse();
+assert.equal(isPracticeGraphData(reversed), false);

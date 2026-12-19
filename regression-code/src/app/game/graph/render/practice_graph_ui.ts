@@ -2,8 +2,7 @@
 import type { PracticeGraphData } from "../practice_graph_display_types";
 import type { PracticeGraphSeries } from "../practice_graph_aggregate_types";
 import { preparePracticeGraphTrend } from "../calculate/practice_graph_trend";
-import { isPracticeGraphData } from "../data/practice_graph_data";
-import { PRACTICE_GRAPH_STATE as STATE } from "../practice_graph_display_types";
+import { PRACTICE_GRAPH_SERIES as SERIES } from "../practice_graph_display_types";
 import { createPracticeGraphLayout, paintPracticeGraph, GRAPH_HEIGHT, GRAPH_TOP, GRAPH_BOTTOM, GRAPH_LEFT, SERIES_COLOR,
   type PracticeGraphView, type PracticeGraphMarker, type PracticeGraphColors } from "./practice_graph_canvas";
 
@@ -20,9 +19,9 @@ function time(ms: number): string { return `${Math.floor(ms / 60000)}:${((ms % 6
 function prepareMarkers(graph: PracticeGraphData): PracticeGraphMarker[] {
   const rows = graph.rows, f = graph.features;
   return Array.from(f.atMs, (atMs, i) => {
-    const series = f.series[i] === 0 ? "pitch" : "timing", kind = f.kind[i] & 3, summary = (f.kind[i] & 16) !== 0;
-    const match = rows.atMs.findIndex((at, index) => at === atMs && rows.rowKind[index] === 0 && (rows[`${series}State`][index] & 3) === STATE.valid);
-    const value = match < 0 ? null : rows[series][match];
+    const series = f.series[i] === SERIES.pitch ? "pitch" : "timing", kind = f.kind[i] & 3, summary = (f.kind[i] & 16) !== 0;
+    const match = rows.atMs.findIndex((at, index) => at === atMs && rows.series[index] === SERIES[series]);
+    const value = match < 0 ? null : rows.value[match];
     // 원시 오차가 없는 관측/합성 관측은 숫자 0으로 표시하지 않는다.
     const error = graph.features.errorSource[i] === 1
       ? `${Math.abs(graph.features.rawError[i]).toFixed(1)} ${series === "pitch" ? "cent" : "ms"}` : "—";
@@ -34,7 +33,7 @@ function prepareMarkers(graph: PracticeGraphData): PracticeGraphMarker[] {
 /**
  * 그래프를 교체하며 이전 리스너·observer·예약 프레임·Canvas 버퍼를 해제한다.
  * - 인수 : dialog : 결과 대화상자
- * - 인수 : data : 최종 데이터 또는 없음
+ * - 인수 : data : 검증된 최종 데이터 또는 없음
  * - 인수 : failed : 수집 오류 여부
  * - 반환값 : 없음
  */
@@ -69,7 +68,7 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
   const toolbar = document.createElement("div"); toolbar.className = "practice-graph-toolbar"; toolbar.append(legend, select);
   host.append(heading, toolbar, plot, output); (dialog.querySelector("form") ?? dialog).append(host);
   const abort = new AbortController();
-  const graph = data && isPracticeGraphData(data) ? data : null;
+  const graph = data;
   let frame = 0, disposed = false;
   let observer: ResizeObserver | undefined, dprQuery: MediaQueryList | undefined;
   /** 화면 참조와 예약된 그리기를 해제한다. - 인수 : 없음. - 반환값 : 없음. */
@@ -139,15 +138,15 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
   function read(series: PracticeGraphSeries, atMs: number): string {
     let nearest = -1, distance = Infinity;
     for (let i = 0; i < rows.atMs.length; i++) {
-      if (rows.rowKind[i] !== 0 || (rows[`${series}State`][i] & 3) !== STATE.valid) continue;
+      if (rows.series[i] !== SERIES[series]) continue;
       const delta = Math.abs(rows.atMs[i] - atMs); if (delta < distance) { distance = delta; nearest = i; }
     }
     // 기존 조회 순회에서 찾은 같은 관측점을 강조하여 추가 배열 탐색을 피한다.
     const dot = dots[series]; dot.hidden = nearest < 0;
     if (nearest < 0) return "—";
     dot.style.left = `${layout.x(rows.atMs[nearest])}px`;
-    dot.style.top = `${layout.trendY(rows[series][nearest])}px`;
-    const value = `${(rows[series][nearest] / 100).toFixed(1)}`;
+    dot.style.top = `${layout.trendY(rows.value[nearest])}px`;
+    const value = `${(rows.value[nearest] / 100).toFixed(1)}`;
     return distance < .001 ? value : `${value} (${time(rows.atMs[nearest] + graph!.rangeStartMs)})`;
   }
   /** 조회 텍스트와 강조만 갱신한다. - 인수 : atMs : 조회 시각. - 인수 : guideMs : 세로선 시각. - 인수 : reveal : 강조 표시 여부. - 반환값 : 없음. */
@@ -165,7 +164,7 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
   /** 가까운 실제 점에 맞춘다. - 인수 : value : 상대 시각. - 반환값 : 선택 시각. */
   function snap(value: number): number {
     let nearest = 0, distance = Infinity;
-    for (let i = 0; i < rows.atMs.length; i++) if (rows.rowKind[i] === 0 && Math.abs(rows.atMs[i] - value) < distance) {
+    for (let i = 0; i < rows.atMs.length; i++) if (Math.abs(rows.atMs[i] - value) < distance) {
       nearest = rows.atMs[i]; distance = Math.abs(nearest - value);
     }
     return nearest;
@@ -178,7 +177,7 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
     event.preventDefault(); let next = selectedMs;
     for (let i = 0; i < rows.atMs.length; i++) {
       const at = rows.atMs[i];
-      if (rows.rowKind[i] === 0 && (direction > 0 ? at > selectedMs + .001 && (next === selectedMs || at < next) : at < selectedMs - .001 && (next === selectedMs || at > next))) next = at;
+      if ((direction > 0 ? at > selectedMs + .001 && (next === selectedMs || at < next) : at < selectedMs - .001 && (next === selectedMs || at > next))) next = at;
     }
     update(next);
   }

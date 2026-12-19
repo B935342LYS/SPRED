@@ -9,33 +9,20 @@ export type PracticeGraphDisplayPoint = Readonly<{
   value: number;
 }>;
 
-/** 최종 표시 상태. bit 3은 다른 선에만 값이 있는 행의 정상적인 값 부재도 나타낸다. */
-export const PRACTICE_GRAPH_STATE = {
-  valid: 1, absent: 8,
-} as const;
+/** Trend와 특이점에 사용하는 계열 숫자 코드. */
+export const PRACTICE_GRAPH_SERIES = { pitch: 0, timing: 1 } as const;
 
-/**
- * 현재 그래프의 Trend 배열. 모든 시각 배열은 rangeStartMs 기준 상대 ms다.
- * rowKind는 항상 0(실제 점)이다. 배열 계약은 기존 수치 기준선과 동일하게 유지한다.
- */
+/** 한 행은 한 계열의 실제 점이다. 시각은 rangeStartMs 기준 상대 ms다. */
+export type PracticeGraphRows = { atMs: Float64Array; value: Uint16Array; series: Uint8Array };
+
+/** 종료 계산에서 확정된 Trend와 특이점. */
 export type PracticeGraphTrendData = {
   rangeStartMs: number;
   rangeEndMs: number;
   timingEnabled: boolean;
   displayCompressed: boolean;
   featuresCompressed: boolean;
-  rows: {
-    startMs: Float64Array;
-    endMs: Float64Array;
-    atMs: Float64Array;
-    rowKind: Uint8Array;
-    pitch: Uint16Array;
-    pitchEnd: Uint16Array;
-    timing: Uint16Array;
-    timingEnd: Uint16Array;
-    pitchState: Uint8Array;
-    timingState: Uint8Array;
-  };
+  rows: PracticeGraphRows;
   features: {
     startMs: Float64Array;
     endMs: Float64Array;

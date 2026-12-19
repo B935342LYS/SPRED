@@ -1,4 +1,5 @@
 /** 기존 결과를 고정하고 observe/finish/dispose 비용을 별도로 측정하는 단계 0 도구. */
+import { baselineRows } from "../practice_graph_test_helpers";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -41,7 +42,7 @@ function main(): void {
     assert.deepEqual(structuredClone(data), data);
     // 포맷 4의 새 필드는 별도 계산 검사에서 검증한다. 기존 모든 필드는 고정 포맷 3과 대조한다.
     const { scatter, judgeMode, displayEndMs, ...legacy } = data;
-    results[fixture.name] = { summary: fixture.summary, data: { ...legacy, graphFormatVersion: 3 } };
+    results[fixture.name] = { summary: fixture.summary, data: { ...legacy, rows: baselineRows(data.rows), graphFormatVersion: 3 } };
     if (measure) {
       const observeTotals: number[] = [], calls: number[] = [], finishes: number[] = [], disposals: number[] = [];
       // 한 번 예열하고 5회 측정한다. 생성·검증·JSON 변환은 측정 구간 밖이다.

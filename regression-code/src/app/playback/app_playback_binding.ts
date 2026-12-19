@@ -51,7 +51,10 @@ import {
   showGameEffectBonusOverlay,
   showGameJudgeOverlay,
 } from "../game/game_judge_overlay";
-import { openPracticeResultDialogForState, syncGameModeUi } from "../game/game_ui";
+import { syncGameModeUi } from "../game/game_ui";
+import { openPracticeResultDialog } from "../game/result/practice_result_ui";
+import { createPracticeStartConditions, buildPracticeResult } from "../game/result/practice_result_builder";
+import type { PracticeStartConditions } from "../game/result/practice_result_types";
 import { saveGameDisplayOffsetMsToLocalStorage } from "../../infra/game_preferences";
 import {
   scrollLeftToScoreSeconds,
@@ -103,6 +106,7 @@ export function bindPlaybackControls(
   let lastGameScoringSeconds: number | null = null;
   let practiceGraph: PracticeGraphSession | null = null;
   let graphFailed = false;
+  let practiceStart: PracticeStartConditions | null = null;
   const inputHistory = createGameInputHistory();
   let consumedTimingOnsetIds = new Set<number>();
   let judgedTimingEventIds = new Set<string>();
@@ -124,6 +128,7 @@ export function bindPlaybackControls(
     practiceGraph?.dispose();
     practiceGraph = null;
     graphFailed = false;
+    practiceStart = null;
     session.gameHitEffect.clear();
     inputHistory.reset();
     consumedTimingOnsetIds = new Set<number>();
@@ -480,7 +485,7 @@ export function bindPlaybackControls(
    * - 반환값 : finished 처리를 수행했으면 true
    */
   const finishPracticePlayback = (state: AppState): boolean => {
-    if (state.gameMode.kind !== "playing" || session.getState().gameMode.kind !== "playing") {
+    if (state.gameMode.kind !== "playing" || session.getState().gameMode.kind !== "playing" || !practiceStart) {
       return false;
     }
 
@@ -511,7 +516,10 @@ export function bindPlaybackControls(
       practiceGraph?.dispose();
     }
     practiceGraph = null;
-    openPracticeResultDialogForState(dom, nextState, graph, graphFailed);
+    const result = buildPracticeResult(practiceStart, nextState.gameMode.summary,
+      graphFailed ? { kind: "error" } : graph ? { kind: "data", data: graph } : { kind: "missing" });
+    practiceStart = null;
+    openPracticeResultDialog(dom, result);
 
     return true;
   };
@@ -764,6 +772,11 @@ export function bindPlaybackControls(
 
     lastGameScoringSeconds = null;
     resetPracticeTimingState();
+    // 그래프 초기화 실패와 독립적으로 시작 조건을 보관한다. Pause/Resume에서는 재생성하지 않는다.
+    practiceStart = createPracticeStartConditions({ title: currentState.document.score.musicData.musicTitle,
+      artist: currentState.document.score.musicData.musicArtist, mode: currentState.practiceJudgeMode,
+      activeTrackIds: currentState.activeTrackIds,
+      effectiveTrackDifficulty: normalizeGameTrackDifficulty(currentState.document.score.musicData.scoreDifficulty) });
     // 연습 시작 당시의 활성 이벤트와 실제 재생 범위로 그래프 수명을 고정한다.
     try {
       const mapper = runtime.timeMapper;

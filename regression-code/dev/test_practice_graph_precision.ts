@@ -17,7 +17,7 @@ function sample(atMs: number, error = 0): GameScoringSampleResult {
 }
 /** 실제 계열 점을 조회한다. - 인수 : data : 그래프. - 인수 : series : 계열. - 반환값 : 시각·저장값. */
 function points(data: PracticeGraphData, series: "pitch" | "timing") {
-  return Array.from(data.rows.atMs).flatMap((at, i) => data.rows.rowKind[i] === 0 && (data.rows[`${series}State`][i] & 3) === 1 ? [{ at, value: data.rows[series][i], i }] : []);
+  return Array.from(data.rows.atMs).flatMap((at, i) => data.rows.series[i] === (series === "pitch" ? 0 : 1) ? [{ at, value: data.rows.value[i], i }] : []);
 }
 assert.equal(practicePrecision("pitch", 50), 0.5);
 assert.equal(practicePrecision("timing", -100), 0.5);
@@ -38,7 +38,7 @@ const data = bridged.finish();
 assert.equal(isPracticeGraphData(data), true);
 assert.equal(data.graphFormatVersion, 4);
 assert.deepEqual(points(data, "pitch").map(p => p.value), [5667, 5667, 5667]);
-assert.ok(data.rows.rowKind.every(kind => kind === 0));
+assert.ok(data.rows.series.every(series => series === 0 || series === 1));
 assert.equal("axisKind" in data, false);
 assert.ok(points(data, "timing").every(p => p.value === 5000));
 assert.deepEqual(structuredClone(data), data);
@@ -54,7 +54,7 @@ for (const reason of ["four", "timeout", "excluded", "collection"] as const) {
   }
   if (reason === "excluded") run.observe(0.1, { ...sample(100), scoreEligible: false });
   run.observe(reason === "timeout" ? 0.6 : reason === "collection" ? 0.4 : 0.3, sample(600));
-  assert.equal(run.finish().rows.timingState.includes(16), false, reason);
+  assert.equal(run.finish().rows.series.includes(16), false, reason);
 }
 
 // 앞뒤 유예 관측의 실제 시각을 유지하며 모든 점을 잇는다.
@@ -110,7 +110,7 @@ assert.equal(denseData.displayCompressed, true);
 for (const series of ["pitch", "timing"] as const) {
   const selected = points(denseData, series);
   assert.ok(selected.length > 1);
-  assert.ok(selected.every(p => denseData.rows[`${series}State`][p.i] === 1));
+  assert.ok(selected.every(p => denseData.rows.series[p.i] === (series === "pitch" ? 0 : 1)));
 }
 
 // 긴 공백의 양쪽 값을 섞지 않는다. 최소 표본 수 미달이어도 실제 점은 연결한다.
@@ -122,11 +122,11 @@ sparse.observe(10, sample(10000, 50));
 const sparseData = sparse.finish();
 assert.deepEqual(points(sparseData, "pitch").map(p => p.value), [10000, 5000]);
 assert.deepEqual(points(sparseData, "pitch").map(p => p.at), [0, 10000]);
-assert.ok(sparseData.rows.rowKind.every(kind => kind === 0));
+assert.ok(sparseData.rows.series.every(series => series === 0 || series === 1));
 const sparsePoints = points(sparseData, "pitch");
-const badSpan = structuredClone(sparseData); badSpan.rows.rowKind[0] = 1;
+const badSpan = structuredClone(sparseData); badSpan.rows.series[0] = 2;
 assert.equal(isPracticeGraphData(badSpan), false);
-const badBreak = structuredClone(sparseData); badBreak.rows.pitchState[sparsePoints[0].i] = 5;
+const badBreak = structuredClone(sparseData); badBreak.rows.series[sparsePoints[0].i] = 5;
 assert.equal(isPracticeGraphData(badBreak), false);
 const empty = createPracticeGraphSession(timeline, "standard");
 empty.observe(0, null); empty.observe(1, null);

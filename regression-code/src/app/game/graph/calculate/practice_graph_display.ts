@@ -1,7 +1,7 @@
 /** 채점 후 표시 데이터를 제한된 개수로 압축하여 최초 표시와 재열람에 공유한다. */
 import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "../practice_graph_aggregate_types";
 import type { PracticeGraphTrendData, PracticeGraphDisplayPoint } from "../practice_graph_display_types";
-import { PRACTICE_GRAPH_STATE as STATE } from "../practice_graph_display_types";
+import { PRACTICE_GRAPH_SERIES as SERIES } from "../practice_graph_display_types";
 
 /** 확정된 실제 표시점. */
 type Point = PracticeGraphDisplayPoint;
@@ -201,21 +201,16 @@ export function createPracticeGraphDisplayCollector(
     selected.sort((a, b) => a.atMs - b.atMs || a.series.localeCompare(b.series));
     const data: PracticeGraphTrendData = {
       rangeStartMs, rangeEndMs, timingEnabled, displayCompressed, featuresCompressed,
-      rows: {
-        startMs: new Float64Array(selected.length), endMs: new Float64Array(selected.length), atMs: new Float64Array(selected.length),
-        rowKind: new Uint8Array(selected.length), pitch: new Uint16Array(selected.length), pitchEnd: new Uint16Array(selected.length),
-        timing: new Uint16Array(selected.length), timingEnd: new Uint16Array(selected.length),
-        pitchState: new Uint8Array(selected.length).fill(STATE.absent), timingState: new Uint8Array(selected.length).fill(STATE.absent),
-      },
+      rows: { atMs: new Float64Array(selected.length), value: new Uint16Array(selected.length), series: new Uint8Array(selected.length) },
       features: { startMs: new Float64Array(0), endMs: new Float64Array(0), atMs: new Float64Array(0),
         minimum: new Uint16Array(0), count: new Uint32Array(0), kind: new Uint8Array(0), series: new Uint8Array(0), rawError: new Float32Array(0), errorSource: new Uint8Array(0) },
     };
     // 포맷 분기 없이 실제 표시점만 같은 배열 계약으로 기록한다.
     for (let index = 0; index < selected.length; index += 1) {
       const point = selected[index], series = point.series;
-      data.rows.atMs[index] = data.rows.startMs[index] = data.rows.endMs[index] = point.atMs - rangeStartMs;
-      data.rows[series][index] = data.rows[`${series}End`][index] = encodeValue(point.value);
-      data.rows[`${series}State`][index] = STATE.valid;
+      data.rows.atMs[index] = point.atMs - rangeStartMs;
+      data.rows.value[index] = encodeValue(point.value);
+      data.rows.series[index] = SERIES[series];
     }
     const selectedFeatures = featuresCompressed ? [...featureBuckets.values()] : features.slice();
     selectedFeatures.sort((a, b) => a.atMs - b.atMs || a.series.localeCompare(b.series) || FEATURE_KIND[a.kind] - FEATURE_KIND[b.kind]);
@@ -233,7 +228,7 @@ export function createPracticeGraphDisplayCollector(
       data.features.errorSource[index] = feature.errorSource === "measured" ? 1 : feature.errorSource === "trem" ? 2 : 0;
       data.features.count[index] = feature.count;
       data.features.kind[index] = FEATURE_KIND[feature.kind] | (feature.summarized ? 16 : 0);
-      data.features.series[index] = feature.series === "pitch" ? 0 : 1;
+      data.features.series[index] = SERIES[feature.series];
     }
     dispose();
     return data;

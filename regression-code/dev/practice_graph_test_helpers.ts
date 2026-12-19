@@ -17,3 +17,16 @@ export function createPracticeGraphDisplayCollector(start: number, end: number, 
   const collector = createCollector(start, end, timing);
   return { ...collector, finish: () => completeTrendFixture(collector.finish()) };
 }
+
+/** 기존 기준 파일과 비교할 때만 옛 행 구조를 복원한다. - 인수 : rows : 현재 행. - 반환값 : 기준선의 행 구조. */
+export function baselineRows(rows: PracticeGraphTrendData["rows"]) {
+  const n = rows.atMs.length;
+  const pitch = new Uint16Array(n), timing = new Uint16Array(n);
+  const pitchState = new Uint8Array(n).fill(8), timingState = new Uint8Array(n).fill(8);
+  for (let i = 0; i < n; i++) {
+    (rows.series[i] === 0 ? pitch : timing)[i] = rows.value[i];
+    (rows.series[i] === 0 ? pitchState : timingState)[i] = 1;
+  }
+  return { startMs: rows.atMs.slice(), endMs: rows.atMs.slice(), atMs: rows.atMs, rowKind: new Uint8Array(n),
+    pitch, pitchEnd: pitch.slice(), timing, timingEnd: timing.slice(), pitchState, timingState };
+}

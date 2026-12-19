@@ -1,3 +1,4 @@
+import "./test_practice_result";
 import "./test_game_input_history";
 import "./test_practice_graph_input";
 import "./test_practice_graph_aggregate";

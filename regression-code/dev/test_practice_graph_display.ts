@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createPracticeGraphDisplayCollector } from "./practice_graph_test_helpers";
 import { getPracticeGraphByteLength, isPracticeGraphData } from "../src/app/game/graph/data/practice_graph_data";
 import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "../src/app/game/graph/practice_graph_aggregate_types";
-import { PRACTICE_GRAPH_STATE as STATE } from "../src/app/game/graph/practice_graph_display_types";
+import { PRACTICE_GRAPH_SERIES as SERIES } from "../src/app/game/graph/practice_graph_display_types";
 
 /** 평균 출력 fixture. - 인수 : atMs : 시각. - 인수 : value : 정확도. - 인수 : series : 선. - 반환값 : 확정 평균. */
 function point(atMs: number, value = 1, series: PracticeGraphSeries = "pitch"): PracticeGraphAveragePoint {
@@ -24,20 +24,20 @@ exact.addFeature(feature(700));
 const saved = exact.finish();
 assert.equal(isPracticeGraphData(saved), true);
 assert.deepEqual(structuredClone(saved), saved);
-assert.equal(saved.rows.pitch[0], 0);
-assert.equal(saved.rows.pitchState[0], STATE.valid);
-assert.equal(saved.rows.timingState[0], STATE.absent);
-assert.equal(getPracticeGraphByteLength(saved), 35 * 2 + 37);
+assert.equal(saved.rows.value[0], 0);
+assert.equal(saved.rows.series[0], SERIES.pitch);
+assert.equal(saved.rows.series.includes(SERIES.timing), false);
+assert.equal(getPracticeGraphByteLength(saved), 11 * 2 + 37);
 assert.deepEqual(exact.getRetainedCounts(), { rows: 0, features: 0 });
 assert.throws(() => exact.finish());
 
 // 검증기는 잘못된 버전·상태·시간·길이·큰 버퍼 공유를 거부한다.
 for (const mutate of [
   (data: typeof saved) => { data.rows.atMs[0] = NaN; },
-  (data: typeof saved) => { data.rows.pitch[0] = 10001; },
-  (data: typeof saved) => { data.rows.pitchState[0] = 17; },
-  (data: typeof saved) => { data.rows.pitch = new Uint16Array(4); },
-  (data: typeof saved) => { data.rows.pitch = new Uint16Array(4).subarray(0, 3); },
+  (data: typeof saved) => { data.rows.value[0] = 10001; },
+  (data: typeof saved) => { data.rows.series[0] = 17; },
+  (data: typeof saved) => { data.rows.value = new Uint16Array(4); },
+  (data: typeof saved) => { data.rows.value = new Uint16Array(4).subarray(0, 3); },
   (data: typeof saved) => { data.features.count[0] = 0; },
   (data: typeof saved) => { data.features.kind[0] = 4; },
   (data: typeof saved) => { data.features.kind[0] = 16; },
@@ -86,9 +86,9 @@ assert.ok(longData.features.kind.some((kind) => (kind & 16) !== 0));
 const minimumIndex = longData.features.minimum.indexOf(100);
 assert.equal(longData.features.atMs[minimumIndex], 1230000);
 for (const series of ["pitch", "timing"] as const) {
-  const indices = Array.from(longData.rows.atMs.keys()).filter((i) => longData.rows.rowKind[i] === 0 && (longData.rows[`${series}State`][i] & 3) === STATE.valid);
-  assert.ok(indices.some((i) => longData.rows.atMs[i] === lowAt && longData.rows[series][i] === 500));
-  for (const i of indices) assert.ok([500, 8000, 8100, 8200, 8300, 8400, 8500, 8600].includes(longData.rows[series][i]));
+  const indices = Array.from(longData.rows.atMs.keys()).filter((i) => longData.rows.series[i] === SERIES[series]);
+  assert.ok(indices.some((i) => longData.rows.atMs[i] === lowAt && longData.rows.value[i] === 500));
+  for (const i of indices) assert.ok([500, 8000, 8100, 8200, 8300, 8400, 8500, 8600].includes(longData.rows.value[i]));
 }
 assert.ok(getPracticeGraphByteLength(longData) <= 43192);
 assert.deepEqual(structuredClone(longData), longData);

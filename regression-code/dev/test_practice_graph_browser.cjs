@@ -28,6 +28,13 @@ async function main() {
       await route.fulfill({ response, body: text.replace('function calculatePracticeGraph(record) {',
         'function calculatePracticeGraph(record) { window.__graphCalculations = (window.__graphCalculations || 0) + 1;') });
     });
+    await page.route('**/src/app/game/graph/practice_graph_session.ts*', async route => {
+      const response = await route.fetch();
+      const text = await response.text();
+      assert.match(text, /const recorder = createPracticeGraphRecorder/);
+      await route.fulfill({ response, body: text.replace('const recorder = createPracticeGraphRecorder',
+        'if (window.__failGraphInitialization) throw new Error("injected graph initialization failure"); const recorder = createPracticeGraphRecorder') });
+    });
     // 테스트 응답에만 probe를 삽입한다. 카운트다운 대기/실제 오디오 재생만 생략한다.
     await page.route('**/src/app/main.ts*', async route => {
       const response = await route.fetch();
@@ -42,14 +49,16 @@ async function main() {
       assert.match(text, /togglePlayback\(\);\s*};\s*const updateMasterVolumeFromInput/);
       text = text.replace(/togglePlayback\(\);\s*};\s*const updateMasterVolumeFromInput/, '}; const updateMasterVolumeFromInput');
       text = text.replace('await wait(1000)', 'await wait(0)');
-      text = text.replace('openPracticeResultDialogForState(dom, nextState, graph, graphFailed);',
-        'window.__graphResult = graph; openPracticeResultDialogForState(dom, nextState, graph, graphFailed);');
+      assert.match(text, /openPracticeResultDialog\(dom, result\);/);
+      text = text.replace('openPracticeResultDialog(dom, result);',
+        'window.__graphResult = graph; window.__practiceResult = result; openPracticeResultDialog(dom, result);');
       assert.match(text, /return\s*{\s*stopPlaybackAnimation,?\s*};/);
       text = text.replace(/return\s*{\s*stopPlaybackAnimation,?\s*};/, `window.__graphPlayback = {
         start: startPracticeCountdown, score: updatePracticeScoring, timing: updatePracticeTimingInput,
         finish: (state = session.getState()) => finishPracticePlayback(state), stop: stopPlaybackAnimation,
         natural: () => finishPracticeAfterNaturalPlaybackEnd(session.getState(), session.getPlaybackRuntime()),
         hasSession: () => practiceGraph !== null,
+        startConditions: () => practiceStart,
         syncGenerations: () => [syncPauseGeneration, countdownGeneration]
       }; return {stopPlaybackAnimation};`);
       await route.fulfill({ response, body: text });
@@ -128,6 +137,8 @@ async function main() {
         gameMode: { kind: 'ready', summary: createEmptyGameScoreSummary(), pitchFrame: null } });
       await playback.start(app.getState().gameMode.summary);
       if (!playback.hasSession()) throw new Error('no graph session');
+      const startConditions = playback.startConditions();
+      if (!startConditions) throw new Error('missing start conditions');
       for (let i = 0; i < 26; i += 1) {
         const at = i * 0.11;
         const frame = i === 5 || i === 6 ? null : { capturedAtMs: i * 110, rawFrequencyHz: 440, frequencyHz: 440,
@@ -138,6 +149,7 @@ async function main() {
         if (i === 10) {
           playback.stop(false);
           if (!playback.hasSession()) throw new Error('pause discarded graph');
+          if (playback.startConditions() !== startConditions) throw new Error('pause replaced snapshot');
           const paused = { ...app.getState(), gameMode: { ...app.getState().gameMode, kind: 'paused' } };
           app.setState(paused);
           const generations = JSON.stringify(playback.syncGenerations());
@@ -151,9 +163,14 @@ async function main() {
       }
       const result = { ...app.getState().gameMode.summary };
       if (window.__graphCalculations) throw new Error('calculation during recording');
+      const originalDocument = app.getState().document;
+      app.setState({ ...app.getState(), document: { ...originalDocument, score: { ...originalDocument.score,
+        musicData: { ...originalDocument.score.musicData, musicTitle: 'Changed after start' } } } });
       const stalePlaying = app.getState();
       playback.finish();
       if (window.__graphCalculations !== 1 || window.__graphResult.graphFormatVersion !== 4) throw new Error('normal completion must calculate once');
+      if (window.__practiceResult.title !== (startConditions.title.trim() || 'unknown')) throw new Error('result read current title');
+      if (playback.startConditions() !== null) throw new Error('completed snapshot retained');
       const completed = window.__graphResult;
       playback.finish(stalePlaying);
       if (window.__graphCalculations !== 1 || window.__graphResult !== completed) throw new Error('duplicate completion recalculated');
@@ -161,6 +178,7 @@ async function main() {
       return result;
     });
     assert.ok(summary.perfectCount > 0);
+    await require('./practice_result_browser.cjs').testPracticeResult(page);
     await require('./practice_graph_canvas_browser.cjs').testPracticeCanvas(page);
     await page.evaluate(async () => {
       const { createEmptyGameScoreSummary } = await import('/src/app/game/game_types.ts');
@@ -206,6 +224,31 @@ async function main() {
         if (window.__graphResult.rangeStartMs !== start * 1000 || window.__graphResult.rangeEndMs !== end * 1000) throw new Error('completion range mismatch');
       }
     });
+    // 그래프 초기화 실패에도 새 시작 스냅샷과 점수 결과가 남는다.
+    const priorErrors = errors.length;
+    await page.evaluate(async () => {
+      const { createEmptyGameScoreSummary } = await import('/src/app/game/game_types.ts');
+      const app = window.__graphApp, playback = window.__graphPlayback;
+      let previous = null;
+      for (const fail of [false, true]) {
+        document.querySelector('#practice-result').close();
+        app.setState({ ...app.getState(), practiceJudgeMode: 'pro',
+          gameMode: { kind: 'ready', summary: { ...createEmptyGameScoreSummary(), score: 100.4 }, pitchFrame: null } });
+        window.__failGraphInitialization = fail;
+        try { await playback.start(app.getState().gameMode.summary); }
+        finally { window.__failGraphInitialization = false; }
+        const snapshot = playback.startConditions();
+        if (!snapshot || snapshot === previous || (previous && snapshot.activeTrackIds === previous.activeTrackIds)) throw new Error('new run reused snapshot');
+        previous = snapshot;
+        const calculations = window.__graphCalculations;
+        playback.finish();
+        if (window.__practiceResult.totalScore !== 151 || window.__practiceResult.mode !== 'pro') throw new Error('failure lost result');
+        if (fail && (window.__practiceResult.graph.kind !== 'error' || window.__graphCalculations !== calculations)) throw new Error('failed initialization calculated graph');
+      }
+    });
+    const injectedErrors = errors.splice(priorErrors);
+    assert.equal(injectedErrors.length, 1);
+    assert.match(injectedErrors[0], /Practice graph initialization failed/);
     assert.deepEqual(errors, []);
     console.log('Practice graph browser: Canvas Trend/scatter, judgment lines, overflow, fixed height, DPR, lifecycle, current format, Sync locks, pause/resume/reset, pointer/touch/keyboard, 320/768/1280px passed.');
   } finally { await browser.close(); }

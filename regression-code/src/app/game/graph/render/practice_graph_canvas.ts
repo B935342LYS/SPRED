@@ -74,11 +74,11 @@ export function paintPracticeGraph(ctx: CanvasRenderingContext2D, width: number,
       ctx.beginPath();
       for (let j = 0; j < indices.length; j++) {
         const i = indices[j];
-        if (j === 0) ctx.moveTo(x(rows.atMs[i]), trendY(rows[series][i]));
-        else ctx.lineTo(x(rows.atMs[i]), trendY(rows[series][i]));
+        if (j === 0) ctx.moveTo(x(rows.atMs[i]), trendY(rows.value[i]));
+        else ctx.lineTo(x(rows.atMs[i]), trendY(rows.value[i]));
       }
       if (indices.length > 1) ctx.stroke();
-      if (indices.length === 1) { ctx.beginPath(); ctx.arc(x(rows.atMs[indices[0]]), trendY(rows[series][indices[0]]), 2, 0, Math.PI * 2); ctx.fill(); }
+      if (indices.length === 1) { ctx.beginPath(); ctx.arc(x(rows.atMs[indices[0]]), trendY(rows.value[indices[0]]), 2, 0, Math.PI * 2); ctx.fill(); }
     }
     for (const marker of markers) {
       ctx.fillStyle = "#f59e0b"; ctx.strokeStyle = "#b45309"; ctx.lineWidth = 1;
