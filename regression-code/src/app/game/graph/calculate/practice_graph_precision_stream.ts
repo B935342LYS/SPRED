@@ -46,7 +46,5 @@ export function createPrecisionStream(series: PracticeGraphSeries, sink: Practic
   function finish(): void { drain(Infinity, true); dispose(); }
   /** 중단 시 참조만 해제한다. - 인수 : 없음. - 반환값 : 없음. */
   function dispose(): void { samples = []; next = 0; }
-  /** 단기 창 보관량을 얻는다. - 인수 : 없음. - 반환값 : 표본 수. */
-  function getBufferedCount(): number { return samples.length; }
-  return { push, advance, finish, dispose, getBufferedCount };
+  return { push, advance, finish, dispose };
 }

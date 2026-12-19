@@ -7,7 +7,7 @@ import { createPracticeGraphSession } from "../src/app/game/graph/practice_graph
 import { createPracticeGraphInput } from "../src/app/game/graph/data/practice_graph_input";
 import { isPracticeGraphData, getPracticeGraphByteLength } from "../src/app/game/graph/data/practice_graph_data";
 import { preparePracticeGraphTrend } from "../src/app/game/graph/calculate/practice_graph_trend";
-import { createPracticeGraphDisplayCollector } from "../src/app/game/graph/calculate/practice_graph_display";
+import { createPracticeGraphDisplayCollector } from "./practice_graph_test_helpers";
 import type { PracticeGraphDataV4 } from "../src/app/game/graph/practice_graph_display_types";
 
 let measured: PracticeGraphDataV4 | undefined;
@@ -84,7 +84,7 @@ assert.equal(isPracticeGraphData({ ...measured, scatter: { ...measured.scatter, 
 
 // 100점 이하 전부 선택, 초과 시 동률은 먼저 나온 실제 점을 선택한다.
 for (const count of [0, 1, 100, 101, 1000]) {
-  const collector = createPracticeGraphDisplayCollector(0, 100000, false, 3);
+  const collector = createPracticeGraphDisplayCollector(0, 100000, false);
   for (let i = 0; i < count; i++) collector.addPoint({ series: "pitch", atMs: i, rawAccuracy: .5, shortMean: null, breakBefore: false });
   const data = collector.finish(), selected = preparePracticeGraphTrend(data);
   assert.equal(selected.timing.length, 0);
@@ -100,7 +100,6 @@ const timeline = { range: { startMs: 1000, endMs: 2000 }, sounding: [{ startMs: 
 const fixtureSample = baselineFixtures().flatMap(f => f.observations).find(o => o.sample?.scoreEligible)!.sample!;
 const session = createPracticeGraphSession(timeline, "standard", 90, -10);
 session.observe(1, fixtureSample);
-assert.equal(session.getBufferedSampleCount(), 0);
 assert.equal(session.getRecordStats().length, 1);
 const data = session.finish();
 assert.equal(data.scatter.pitch.atMs[0], 0);

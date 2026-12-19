@@ -4,7 +4,7 @@ import type { PracticeGraphSeries } from "../practice_graph_aggregate_types";
 import { preparePracticeGraphTrend } from "../calculate/practice_graph_trend";
 import { isPracticeGraphData } from "../data/practice_graph_data";
 import { PRACTICE_GRAPH_STATE as STATE } from "../practice_graph_display_types";
-import { createPracticeGraphLayout, paintPracticeGraph, GRAPH_HEIGHT, SERIES_COLOR,
+import { createPracticeGraphLayout, paintPracticeGraph, GRAPH_HEIGHT, GRAPH_TOP, GRAPH_BOTTOM, GRAPH_LEFT, SERIES_COLOR,
   type PracticeGraphView, type PracticeGraphMarker, type PracticeGraphColors } from "./practice_graph_canvas";
 
 const active = new WeakMap<HTMLDialogElement, () => void>();
@@ -22,14 +22,11 @@ function prepareMarkers(graph: PracticeGraphData): PracticeGraphMarker[] {
   return Array.from(f.atMs, (atMs, i) => {
     const series = f.series[i] === 0 ? "pitch" : "timing", kind = f.kind[i] & 3, summary = (f.kind[i] & 16) !== 0;
     const match = rows.atMs.findIndex((at, index) => at === atMs && rows.rowKind[index] === 0 && (rows[`${series}State`][index] & 3) === STATE.valid);
-    const value = graph.graphFormatVersion === 1 ? f.minimum[i] : match < 0 ? null : rows[series][match];
-    let label = `${time(atMs + graph.rangeStartMs)} · ${summary ? "요약 · " : ""}${["순간 실수", "급락", "지속 실패", "반복 실패"][kind]} · ${f.count[i]}회`;
-    if (graph.graphFormatVersion !== 1) {
-      const error = graph.features.rawError[i], source = graph.features.errorSource[i];
-      const detail = source === 2 ? "타이밍 완화 인정" : source === 0 ? "실측 오차 없음" : series === "pitch"
-        ? `음정 오차 ${error.toFixed(1)}cent` : `타이밍 ${Math.abs(error).toFixed(1)}ms ${error < 0 ? "빠름" : error > 0 ? "늦음" : "정시"}`;
-      label += ` · 대표 시점 오차: ${detail}`;
-    }
+    const value = match < 0 ? null : rows[series][match];
+    // 원시 오차가 없는 관측/합성 관측은 숫자 0으로 표시하지 않는다.
+    const error = graph.features.errorSource[i] === 1
+      ? `${Math.abs(graph.features.rawError[i]).toFixed(1)} ${series === "pitch" ? "cent" : "ms"}` : "—";
+    const label = `${time(atMs + graph.rangeStartMs)} · ${series} error : ${error}`;
     return { atMs, startMs: f.startMs[i], endMs: f.endMs[i], value, series, kind, summary, label };
   });
 }
@@ -43,9 +40,9 @@ function prepareMarkers(graph: PracticeGraphData): PracticeGraphMarker[] {
  */
 export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGraphData | null, failed = false): void {
   active.get(dialog)?.();
-  const host = document.createElement("section"); host.className = "practice-graph"; host.setAttribute("aria-label", "Analysis");
-  const heading = document.createElement("h3"); heading.textContent = "Analysis";
-  const select = document.createElement("select"); select.className = "practice-graph-select"; select.setAttribute("aria-label", "Analysis 그래프 종류");
+  const host = document.createElement("section"); host.className = "practice-graph"; host.setAttribute("aria-label", "Graph");
+  const heading = document.createElement("h3"); heading.textContent = "Graph";
+  const select = document.createElement("select"); select.className = "practice-graph-select"; select.setAttribute("aria-label", "Graph type");
   for (const [value, label] of [["trend", "Trend"], ["pitch", "Pitch Deviation"], ["timing", "Timing Deviation"]]) {
     const option = document.createElement("option"); option.value = value; option.textContent = label; select.append(option);
   }
@@ -55,12 +52,22 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
   const markerHost = document.createElement("div"); markerHost.className = "practice-graph-markers";
   const message = document.createElement("p"); message.className = "practice-graph-message";
   const tooltip = document.createElement("div"); tooltip.className = "practice-graph-tooltip"; tooltip.hidden = true;
-  plot.append(chart, markerHost, message, tooltip);
+  const cursor = document.createElement("div"); cursor.className = "practice-graph-cursor"; cursor.hidden = true;
+  cursor.setAttribute("aria-hidden", "true");
+  const cursorLine = document.createElement("span"); cursorLine.className = "practice-graph-cursor-line";
+  const dots = { pitch: document.createElement("span"), timing: document.createElement("span") };
+  for (const series of ["pitch", "timing"] as const) {
+    dots[series].className = "practice-graph-cursor-dot"; dots[series].dataset.series = series;
+    dots[series].style.borderColor = SERIES_COLOR[series];
+  }
+  cursor.append(cursorLine, dots.pitch, dots.timing);
+  plot.append(chart, cursor, markerHost, message, tooltip);
   const output = document.createElement("output"); output.className = "practice-graph-readout"; output.setAttribute("aria-live", "polite");
   const stamp = document.createElement("span"); stamp.className = "practice-graph-stamp";
   const pitchReading = document.createElement("span"), timingReading = document.createElement("span");
   output.append(stamp, pitchReading, timingReading);
-  host.append(heading, select, legend, plot, output); (dialog.querySelector("form") ?? dialog).append(host);
+  const toolbar = document.createElement("div"); toolbar.className = "practice-graph-toolbar"; toolbar.append(legend, select);
+  host.append(heading, toolbar, plot, output); (dialog.querySelector("form") ?? dialog).append(host);
   const abort = new AbortController();
   const graph = data && isPracticeGraphData(data) ? data : null;
   let frame = 0, disposed = false;
@@ -73,15 +80,13 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
   }
   active.set(dialog, dispose); dialog.addEventListener("close", dispose, { signal: abort.signal });
   if (!graph) {
-    message.textContent = failed ? "그래프를 수집하지 못했습니다. 점수 결과는 유지됩니다." : "측정값 없음";
+    message.textContent = failed ? "Graph collection failed. Scores are available." : "No measurements";
     chart.setAttribute("aria-label", message.textContent); chart.hidden = true; return;
   }
   const rows = graph.rows, trend = preparePracticeGraphTrend(graph), markers = prepareMarkers(graph);
-  let lastPointMs = -1;
-  for (let i = 0; i < rows.atMs.length; i++) if (rows.rowKind[i] === 0) lastPointMs = Math.max(lastPointMs, rows.atMs[i]);
-  if (graph.graphFormatVersion === 4) lastPointMs = graph.displayEndMs ?? -1;
+  const lastPointMs = graph.displayEndMs ?? -1;
   let layout = createPracticeGraphLayout(300, lastPointMs, graph.rangeEndMs - graph.rangeStartMs);
-  let view: PracticeGraphView = "trend", selectedMs = 0;
+  let view: PracticeGraphView = "trend", selectedMs = 0, cursorMs = 0;
   let lastWidth = -1, lastDpr = -1, lastView = "";
   const markerButtons = markers.map(marker => {
     const button = document.createElement("button"); button.type = "button"; button.className = "practice-graph-marker";
@@ -94,9 +99,9 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
     button.addEventListener("pointerenter", show, { signal: abort.signal }); button.addEventListener("pointerleave", hide, { signal: abort.signal });
     button.addEventListener("click", show, { signal: abort.signal }); markerHost.append(button); return button;
   });
-  heading.title = ["선은 계열당 최대 100개 대표점의 추세입니다. 조회와 특이점은 보관된 실제 관측값을 보여줍니다.",
-    graph.displayCompressed ? "표시 요약: 선 위의 중간값은 측정값이 아닙니다." : "",
-    graph.featuresCompressed ? "특이점 요약: 여러 실수를 묶었으며 연속 실패 범위가 아닙니다." : ""].filter(Boolean).join(" ");
+  heading.title = ["Lines show up to 100 representative points per series. Readouts and markers use stored observations.",
+    graph.displayCompressed ? "Intermediate line positions are not measurements." : "",
+    graph.featuresCompressed ? "Summary markers group errors, not continuous failure ranges." : ""].filter(Boolean).join(" ");
 
   /** 상위 판정 목록의 실제 색을 읽는다. - 인수 : name : 판정. - 인수 : fallback : 기본색. - 반환값 : CSS 색. */
   function judgeColor(name: string, fallback: string): string {
@@ -111,15 +116,16 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
     chart.width = Math.round(width * dpr); chart.height = Math.round(GRAPH_HEIGHT * dpr);
     layout = createPracticeGraphLayout(width, lastPointMs, graph.rangeEndMs - graph.rangeStartMs);
     const ctx = chart.getContext("2d");
-    if (!ctx) { message.textContent = "그래프를 표시할 수 없습니다."; message.hidden = false; return; }
+    if (!ctx) { message.textContent = "Graph unavailable."; message.hidden = false; return; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const colors: PracticeGraphColors = { text: getComputedStyle(host).color, ok: judgeColor("ok", "#1479b8"),
       bad: judgeColor("bad", "#b46913"), miss: judgeColor("miss", "#c83333"), early: judgeColor("early", "#1479b8"), late: judgeColor("late", "#c83333") };
     paintPracticeGraph(ctx, width, graph, trend, markers, view, layout, colors);
     for (let i = 0; i < markers.length; i++) {
-      markerButtons[i].style.left = `${layout.x(markers[i].atMs)}px`;
+      markerButtons[i].style.left = `${layout.markerX(markers[i].atMs)}px`;
       markerButtons[i].style.top = `${layout.markerY(markers[i])}px`;
     }
+    if (view === "trend" && !cursor.hidden) update(selectedMs, cursorMs);
   }
   /** 같은 프레임의 그리기 요청을 합친다. - 인수 : 없음. - 반환값 : 없음. */
   function schedule(): void { if (!disposed && !frame) frame = requestAnimationFrame(draw); }
@@ -136,18 +142,25 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
       if (rows.rowKind[i] !== 0 || (rows[`${series}State`][i] & 3) !== STATE.valid) continue;
       const delta = Math.abs(rows.atMs[i] - atMs); if (delta < distance) { distance = delta; nearest = i; }
     }
+    // 기존 조회 순회에서 찾은 같은 관측점을 강조하여 추가 배열 탐색을 피한다.
+    const dot = dots[series]; dot.hidden = nearest < 0;
     if (nearest < 0) return "—";
-    const value = `${(rows[series][nearest] / 100).toFixed(1)}${graph!.graphFormatVersion === 1 ? "%" : ""}`;
+    dot.style.left = `${layout.x(rows.atMs[nearest])}px`;
+    dot.style.top = `${layout.trendY(rows[series][nearest])}px`;
+    const value = `${(rows[series][nearest] / 100).toFixed(1)}`;
     return distance < .001 ? value : `${value} (${time(rows.atMs[nearest] + graph!.rangeStartMs)})`;
   }
-  /** 조회 텍스트만 갱신하며 Canvas는 다시 그리지 않는다. - 인수 : atMs : 상대 시각. - 반환값 : 없음. */
-  function update(atMs: number): void {
+  /** 조회 텍스트와 강조만 갱신한다. - 인수 : atMs : 조회 시각. - 인수 : guideMs : 세로선 시각. - 인수 : reveal : 강조 표시 여부. - 반환값 : 없음. */
+  function update(atMs: number, guideMs = atMs, reveal = true): void {
+    cursorMs = guideMs; cursor.hidden = !reveal || trend.pitch.length + trend.timing.length === 0;
+    cursorLine.style.left = `${layout.x(guideMs)}px`;
+    dots.timing.hidden = !graph!.timingEnabled;
     selectedMs = atMs; chart.dataset.selectedMs = String(atMs);
     stamp.textContent = `${time(atMs + graph!.rangeStartMs)} · ${(atMs / layout.duration * 100).toFixed(1)}%`;
-    pitchReading.textContent = `음정 ${read("pitch", atMs)}`;
-    timingReading.textContent = graph!.timingEnabled ? `타이밍 ${read("timing", atMs)}` : "";
+    pitchReading.textContent = `Pitch ${read("pitch", atMs)}`;
+    timingReading.textContent = graph!.timingEnabled ? `Timing ${read("timing", atMs)}` : "";
     pitchReading.title = pitchReading.textContent; timingReading.title = timingReading.textContent;
-    chart.setAttribute("aria-label", `${output.textContent}. 방향키로 실제 측정점 조회`);
+    chart.setAttribute("aria-label", `${output.textContent}. Use arrow keys to inspect recorded points`);
   }
   /** 가까운 실제 점에 맞춘다. - 인수 : value : 상대 시각. - 반환값 : 선택 시각. */
   function snap(value: number): number {
@@ -170,34 +183,45 @@ export function renderPracticeGraph(dialog: HTMLDialogElement, data: PracticeGra
     update(next);
   }
   /** 포인터를 공통 시간축의 실제 점으로 맞춘다. - 인수 : event : 포인터. - 반환값 : 없음. */
-  function pointer(event: PointerEvent): void { update(snap(layout.timeAt(event.clientX - chart.getBoundingClientRect().left))); }
+  function pointer(event: PointerEvent): void {
+    const bounds = chart.getBoundingClientRect(), px = event.clientX - bounds.left, py = event.clientY - bounds.top;
+    if (px < GRAPH_LEFT || px > layout.right || py < GRAPH_TOP || py > GRAPH_BOTTOM) { hideCursor(); return; }
+    const at = layout.timeAt(px);
+    update(snap(at), at);
+  }
+  /** 그래프 밖으로 나가거나 포커스를 잃으면 강조만 숨긴다. - 인수 : 없음. - 반환값 : 없음. */
+  function hideCursor(): void { cursor.hidden = true; }
+  plot.addEventListener("pointerleave", hideCursor, { signal: abort.signal });
+
   /** 선택 화면의 정보와 조회 이벤트를 교체한다. - 인수 : 없음. - 반환값 : 없음. */
   function changeView(): void {
     view = select.value as PracticeGraphView; host.dataset.view = view;
-    chart.removeEventListener("keydown", keyboard); chart.removeEventListener("pointermove", pointer); chart.removeEventListener("pointerdown", pointer);
+    chart.removeEventListener("keydown", keyboard); plot.removeEventListener("pointermove", pointer); plot.removeEventListener("pointerdown", pointer);
+    cursor.hidden = true;
+    chart.removeEventListener("blur", hideCursor);
     tooltip.hidden = true; markerHost.hidden = view !== "trend"; chart.removeAttribute("data-selected-ms");
     chart.tabIndex = view === "trend" ? 0 : -1;
     legend.replaceChildren(); output.removeAttribute("title");
+    output.style.visibility = view === "trend" ? "visible" : "hidden";
+    output.setAttribute("aria-hidden", String(view !== "trend"));
     if (view === "trend") {
       for (const series of graph!.timingEnabled ? ["pitch", "timing"] as const : ["pitch"] as const) {
         const key = document.createElement("span"); key.style.color = SERIES_COLOR[series];
-        key.textContent = series === "pitch" ? "━ 음정 (Pitch)" : "  ─ 타이밍 (Timing)"; legend.append(key);
+        key.textContent = series === "pitch" ? "━ Pitch" : "  ─ Timing"; legend.append(key);
       }
       if (!graph!.timingEnabled) legend.append(" · Easy");
-      message.textContent = trend.pitch.length + trend.timing.length === 0 ? "측정값 없음" : "";
-      chart.addEventListener("keydown", keyboard, { signal: abort.signal }); chart.addEventListener("pointermove", pointer, { signal: abort.signal }); chart.addEventListener("pointerdown", pointer, { signal: abort.signal });
-      update(selectedMs);
+      message.textContent = trend.pitch.length + trend.timing.length === 0 ? "No measurements" : "";
+      chart.addEventListener("keydown", keyboard, { signal: abort.signal }); plot.addEventListener("pointermove", pointer, { signal: abort.signal }); plot.addEventListener("pointerdown", pointer, { signal: abort.signal });
+      chart.addEventListener("blur", hideCursor, { signal: abort.signal });
+      update(selectedMs, selectedMs, false);
     } else {
-      const direction = view === "pitch" ? "높음 (+) / 낮음 (−) · cent" : "늦음 (+) / 빠름 (−) · ms";
+      const direction = view === "pitch" ? "High + / Low − (cent)" : "Late + / Early − (ms)";
       legend.textContent = direction;
-      message.textContent = view === "timing" && !graph!.timingEnabled ? "Easy 모드에서는 타이밍을 평가하지 않습니다." :
-        graph!.graphFormatVersion !== 4 ? "이 기록에는 산점도 자료가 없습니다." : graph!.scatter[view].atMs.length === 0 ? "측정값 없음" : "";
-      const detail = view === "pitch" ? "옥타브는 구분하지 않습니다. 반옥타브 −600cent는 방향이 아닌 표기 규칙입니다." : "Trem 합성 타이밍은 제외합니다.";
-      output.title = `${direction}. ${detail} 경계선은 해당 항목의 판정 범위이며 최종 종합 판정이 아닙니다. 삼각형은 표시 범위 초과입니다.`;
-      stamp.textContent = view === "pitch" ? "옥타브 구분 없음 · −600cent는 표기 규칙" : detail;
-      pitchReading.textContent = "△ 범위 초과"; timingReading.textContent = "점별 조회 없음";
+      message.textContent = view === "timing" && !graph!.timingEnabled ? "Timing is not evaluated in Easy mode." :
+        graph!.scatter[view].atMs.length === 0 ? "No measurements" : "";
+      stamp.textContent = pitchReading.textContent = timingReading.textContent = "";
       pitchReading.removeAttribute("title"); timingReading.removeAttribute("title");
-      chart.setAttribute("aria-label", `${select.selectedOptions[0].textContent}. ${output.title} ${message.textContent}`);
+      chart.setAttribute("aria-label", `${select.selectedOptions[0].textContent}. ${direction}. ${message.textContent}`);
     }
     message.hidden = !message.textContent; schedule();
   }

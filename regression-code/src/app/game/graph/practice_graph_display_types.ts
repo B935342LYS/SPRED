@@ -7,38 +7,18 @@ export type PracticeGraphDisplayPoint = Readonly<{
   series: PracticeGraphSeries;
   atMs: number;
   value: number;
-  breakBefore: boolean;
-}>;
-
-/** 실제 쉼·미측정 또는 압축으로 세부 경계를 잃은 범위. */
-export type PracticeGraphDisplaySpan = Readonly<{
-  series: PracticeGraphSeries;
-  startMs: number;
-  endMs: number;
-  kind: "rest" | "missing" | "mixed" | "interpolated";
-  // 보간은 원래 양 끝 표시값을 보존한다. 다른 범위에서는 둘 다 0이다.
-  startValue: number;
-  endValue: number;
-}>;
-
-/** 표시용 보간을 승인하기 위한 실제 수집 이력 요약. 저장 후 다시 승인하지 않는다. */
-export type PracticeGraphGapEvidence = Readonly<{
-  invalidInputCount: number;
-  hasRest: boolean;
-  hasAttackExcluded: boolean;
-  hasCollectionGap: boolean;
 }>;
 
 /** 최종 표시 상태. bit 3은 다른 선에만 값이 있는 행의 정상적인 값 부재도 나타낸다. */
 export const PRACTICE_GRAPH_STATE = {
-  missing: 0, valid: 1, rest: 2, mixed: 3, breakBefore: 4, absent: 8, interpolated: 16,
+  valid: 1, absent: 8,
 } as const;
 
 /**
- * 두 그래프 포맷의 공통 배열. 모든 시각 배열은 rangeStartMs 기준 상대 ms다.
- * rowKind 0은 점, 1은 범위다. 같은 atMs의 점과 범위가 공존할 수 있다.
+ * 현재 그래프의 Trend 배열. 모든 시각 배열은 rangeStartMs 기준 상대 ms다.
+ * rowKind는 항상 0(실제 점)이다. 배열 계약은 기존 수치 기준선과 동일하게 유지한다.
  */
-type PracticeGraphDataBody = {
+export type PracticeGraphTrendData = {
   rangeStartMs: number;
   rangeEndMs: number;
   timingEnabled: boolean;
@@ -65,20 +45,11 @@ type PracticeGraphDataBody = {
     // 하위 값 0~3은 instant/drop/sustained/repeated, bit 4는 여러 후보의 요약이다.
     kind: Uint8Array;
     series: Uint8Array;
+    rawError: Float32Array;
+    // 0은 실측 없음, 1은 실측, 2는 Trem 합성 인정이다.
+    errorSource: Uint8Array;
   };
 };
-
-/** 실측 대표 오차 배열은 포맷 2 이후 공통이다. */
-type PrecisionFeatures = PracticeGraphDataBody["features"] & {
-  rawError: Float32Array;
-  // 0은 실측 없음, 1은 실측, 2는 Trem 합성 인정이다.
-  errorSource: Uint8Array;
-};
-
-/** 포맷 3은 실제 점만 연결하며 축·공백 메타데이터를 생성하지 않는다. */
-export type PracticeGraphData = (PracticeGraphDataBody & { graphFormatVersion: 1 }) |
-  (PracticeGraphDataBody & { graphFormatVersion: 2; axisKind: "linear" | "upper" | "lower"; features: PrecisionFeatures }) |
-  (PracticeGraphDataBody & { graphFormatVersion: 3; features: PrecisionFeatures }) | PracticeGraphDataV4;
 
 /** 실측만 보관하는 독립 버퍼. 시각은 rangeStartMs 기준 상대 ms다. */
 export type PracticeGraphScatter = {
@@ -89,10 +60,12 @@ export type PracticeGraphScatter = {
 };
 
 /** 종료 계산 결과. 전체 관측 청크·보정값·등록 자료는 포함하지 않는다. */
-export type PracticeGraphDataV4 = PracticeGraphDataBody & {
+export type PracticeGraphDataV4 = PracticeGraphTrendData & {
   graphFormatVersion: 4;
-  features: PrecisionFeatures;
   judgeMode: PracticeJudgeMode;
   displayEndMs: number | null;
   scatter: { pitch: PracticeGraphScatter; timing: PracticeGraphScatter };
 };
+
+/** 현재 지원하는 최종 그래프는 포맷 4 하나다. */
+export type PracticeGraphData = PracticeGraphDataV4;

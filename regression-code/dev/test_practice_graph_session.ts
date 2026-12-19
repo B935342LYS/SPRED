@@ -27,7 +27,6 @@ for (const count of [1, 2, 3, 4]) {
   assert.equal(result.rows.pitchState.includes(16), false);
   assert.equal(result.rows.timingState.includes(16), false);
   assert.deepEqual(original, before);
-  assert.equal(session.getPendingCount(), 0);
 }
 for (const excluded of [true, false]) {
   const session = createPracticeGraphSession(timeline, "standard");
@@ -76,7 +75,6 @@ paused.observe(0.1, sample(0.1)); paused.observe(0.2, sample(0.2));
 assert.equal(paused.finish().rows.atMs.length, 3);
 const cancelled = createPracticeGraphSession(timeline, "standard");
 cancelled.observe(0, sample(0)); cancelled.dispose();
-assert.equal(cancelled.getPendingCount(), 0);
 assert.throws(() => cancelled.finish(), /closed/);
 const restarted = createPracticeGraphSession(timeline, "standard");
 restarted.observe(0, { ...sample(0), rawPitchLabel: "Miss", selectedErrorCent: 200, selectedSignedErrorCent: 200 });
@@ -85,13 +83,11 @@ assert.equal(restartData.rows.pitch[0], Math.round(10000 / 17));
 
 // 1시간 발음 구간에서도 노트 길이에 따른 정렬 대기는 발생하지 않는다.
 const long = createPracticeGraphSession({ range: { startMs: 0, endMs: 3600000 }, sounding: [{ startMs: 0, endMs: 3600000 }], rests: [] }, "standard");
-let maximumPending = 0;
 for (let i = 0; i < 36000; i += 1) {
   long.observe(i / 10, sample(i / 10));
-  maximumPending = Math.max(maximumPending, long.getPendingCount());
 }
 const longData = long.finish();
 assert.equal(isPracticeGraphData(longData), true);
 assert.ok(longData.rows.atMs.length <= 1000);
-assert.equal(maximumPending, 0);
-console.log(`Practice graph session: passed; 1h timing reorder peak ${maximumPending}`);
+assert.equal(long.getRecordStats().allocatedBytes, 0);
+console.log("Practice graph session: 1h result and record release passed.");

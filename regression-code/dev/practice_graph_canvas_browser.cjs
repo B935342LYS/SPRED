@@ -62,13 +62,19 @@ async function testPracticeCanvas(page) {
   await page.keyboard.press('ArrowRight'); assert.ok(Number(await chart.getAttribute('data-selected-ms')) > first);
   await page.keyboard.press('End'); assert.ok(Math.abs(Number(await chart.getAttribute('data-selected-ms')) - 2750) < .001);
   const line = drawn.commands.find(c => c.method === 'stroke' && c.color === '#059669');
-  assert.equal(line.path.at(-1)[1], drawn.width - 12);
+  assert.equal(line.path.at(-1)[1], drawn.width - 44);
   const bounds = await chart.boundingBox();
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  assert.match(await output.textContent(), /타이밍/);
+  assert.match(await output.textContent(), /Timing/);
+  const cursor = page.locator('.practice-graph-cursor');
+  assert.equal(await cursor.isVisible(), true);
+  assert.ok(Math.abs(await page.locator('.practice-graph-cursor-line').evaluate(e => parseFloat(e.style.left)) - bounds.width / 2) < 1);
+  assert.equal(await page.locator('.practice-graph-cursor-dot:visible').count(), 2);
   await page.touchscreen.tap(bounds.x + bounds.width / 3, bounds.y + bounds.height / 2);
   assert.ok(Number(await chart.getAttribute('data-selected-ms')) > 0);
   assert.equal((await drawing(page)).paints, drawn.paints, 'lookup must not repaint static graph');
+  await page.locator('.practice-graph-plot').dispatchEvent('pointerleave');
+  assert.equal(await cursor.isVisible(), false);
 
   const selections = await page.evaluate(() => window.__trendSelections);
   for (const width of [320, 768, 1280]) {
@@ -77,11 +83,20 @@ async function testPracticeCanvas(page) {
     const scrollHeight = await dialog.evaluate(d => d.scrollHeight);
     for (const view of ['pitch', 'timing', 'trend']) {
       drawn = await choose(page, view);
+      const border = drawn.commands.find(c => c.method === 'strokeRect');
+      assert.equal(border.args[0] * 2 + border.args[2], drawn.width, 'frame is centered without axis labels');
+      assert.equal(await cursor.isVisible(), false, 'switch clears hover highlight');
       assert.equal(await dialog.evaluate(d => d.getBoundingClientRect().height), height);
       assert.equal(await dialog.evaluate(d => d.scrollHeight), scrollHeight);
       assert.equal(await chart.evaluate(c => c.getBoundingClientRect().height), 260);
       assert.equal(await output.evaluate(o => o.getBoundingClientRect().height), 36);
       assert.equal(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1), true);
+      const toolbar = await page.locator('.practice-graph-toolbar').evaluate(el => {
+        const [legend, select] = [...el.children].map(child => child.getBoundingClientRect());
+        return { fits: legend.right <= select.left, aligned: Math.abs((legend.top + legend.bottom) - (select.top + select.bottom)) < 2 };
+      });
+      assert.deepEqual(toolbar, { fits: true, aligned: true });
+      assert.equal(await output.isVisible(), view === 'trend');
       if (view !== 'trend') {
         assert.deepEqual(drawn.listeners, []);
         const before = await output.textContent(), paints = drawn.paints;
@@ -113,50 +128,53 @@ async function testPracticeCanvas(page) {
     app.setState({ ...app.getState(), practiceJudgeMode: 'easy', gameMode: { kind: 'ready', summary: createEmptyGameScoreSummary(), pitchFrame: null } });
     await window.__graphPlayback.start(app.getState().gameMode.summary); window.__graphPlayback.score(.1); window.__graphPlayback.finish();
   });
-  assert.doesNotMatch(await output.textContent(), /타이밍/);
+  assert.doesNotMatch(await output.textContent(), /Timing/);
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 }); await choose(page, 'trend');
     const easyHeight = await dialog.evaluate(d => d.scrollHeight);
-    await choose(page, 'timing'); assert.match(await page.locator('.practice-graph-message').textContent(), /Easy 모드에서는 타이밍을 평가하지 않습니다/);
+    await choose(page, 'timing'); assert.match(await page.locator('.practice-graph-message').textContent(), /Timing is not evaluated in Easy mode/);
     assert.equal(await dialog.evaluate(d => d.scrollHeight), easyHeight);
   }
   await select.focus(); await page.keyboard.press('Home'); await page.keyboard.press('Enter'); await settled(page);
   assert.equal(await select.inputValue(), 'trend');
 
-  // 구포맷 1/2/3의 대표점/특이점 의미 및 없는 산점도 안내를 보존한다.
-  for (const format of [1, 2, 3]) {
-    await page.evaluate(async format => {
-      const { createPracticeGraphDisplayCollector } = await import('/src/app/game/graph/calculate/practice_graph_display.ts');
+  // 현재 포맷의 실제 점·특이점·조회 의미를 검사한다.
+  {
+    await page.evaluate(async () => {
+      const { createPracticeGraphDisplayCollector } = await import('/dev/practice_graph_test_helpers.ts');
       const { renderPracticeGraph } = await import('/src/app/game/graph/render/practice_graph_ui.ts');
-      const c = createPracticeGraphDisplayCollector(0, 20000, true, format);
+      const c = createPracticeGraphDisplayCollector(0, 20000, true);
       c.addPoint({ series: 'pitch', atMs: 0, rawAccuracy: 1, shortMean: null, breakBefore: true });
       c.addPoint({ series: 'pitch', atMs: 10000, rawAccuracy: .5, shortMean: null, breakBefore: true });
       c.addPoint({ series: 'timing', atMs: 2000, rawAccuracy: .8, shortMean: null, breakBefore: true });
       c.addFeature({ series: 'pitch', kind: 'instant', startMs: 10000, atMs: 10000, endMs: 10000, minimum: 0, count: 2, segmentId: 0, rawError: 240, errorSource: 'measured' });
       c.addFeature({ series: 'timing', kind: 'instant', startMs: 150, atMs: 150, endMs: 150, minimum: 0, count: 1, segmentId: 0, rawError: -350, errorSource: 'measured' });
-      if (format < 3) c.addSpan({ series: 'pitch', startMs: 100, endMs: 300, kind: 'interpolated', startValue: 1, endValue: 0 });
       renderPracticeGraph(document.querySelector('#practice-result'), structuredClone(c.finish()));
-    }, format);
+    });
     drawn = await drawing(page);
     const pitch = drawn.commands.find(c => c.method === 'stroke' && c.color === '#059669');
-    assert.equal(pitch.path.length, 2); assert.equal(pitch.path[1][2], 126); assert.equal(pitch.width, 3);
+    assert.equal(pitch.path.length, 2); assert.equal(pitch.path[1][2], 126); assert.equal(pitch.width, 2.5);
     assert.ok(drawn.commands.some(c => c.method === 'fill' && c.color === '#9333ea' && c.path[0][0] === 'arc' && c.path[0][3] === 2));
     assert.equal(drawn.commands.filter(c => c.method === 'fillText').length, 0);
     const markers = page.locator('.practice-graph-marker'); assert.equal(await markers.count(), 2);
-    if (format !== 1) {
-      assert.match(await markers.nth(0).getAttribute('aria-label'), /350.0ms 빠름/);
-      assert.match(await markers.nth(1).getAttribute('aria-label'), /240.0cent/);
-      assert.equal(await markers.nth(0).evaluate(b => b.style.top), '251px');
+    {
+      assert.match(await markers.nth(0).getAttribute('aria-label'), /^0:00.15 · timing error : 350.0 ms$/);
+      assert.match(await markers.nth(1).getAttribute('aria-label'), /^0:10.00 · pitch error : 240.0 cent$/);
+      assert.equal(await markers.nth(0).evaluate(b => b.style.top), '219px');
       assert.equal(await markers.nth(1).evaluate(b => b.style.top), '126px');
     }
     const height = await dialog.evaluate(d => d.scrollHeight);
     await markers.nth(0).focus(); assert.equal(await page.locator('.practice-graph-tooltip').isVisible(), true);
     assert.equal(await dialog.evaluate(d => d.scrollHeight), height);
     await chart.focus(); await page.keyboard.press('End');
-    assert.match(await output.textContent(), /음정 50.0/); assert.match(await output.textContent(), /타이밍 80.0.*0:02.00/);
-    assert.equal((await output.textContent()).includes('50.0%'), format === 1);
+    assert.equal(await cursor.isVisible(), true);
+    const dotPositions = await page.locator('.practice-graph-cursor-dot').evaluateAll(dots => dots.map(d => [parseFloat(d.style.left), parseFloat(d.style.top)]));
+    const expectedPositions = [[drawn.width - 44, 126], [44 + (drawn.width - 88) * .2, 64.8]];
+    dotPositions.forEach((point, i) => point.forEach((value, axis) => assert.ok(Math.abs(value - expectedPositions[i][axis]) < .001)));
+    assert.match(await output.textContent(), /Pitch 50.0/); assert.match(await output.textContent(), /Timing 80.0.*0:02.00/);
+    assert.equal((await output.textContent()).includes('50.0%'), false);
     assert.doesNotMatch(await output.textContent(), /보간|혼합|쉼|실패/);
-    await choose(page, 'pitch'); assert.match(await page.locator('.practice-graph-message').textContent(), /산점도 자료가 없습니다/);
+    await choose(page, 'pitch'); assert.match(await page.locator('.practice-graph-message').textContent(), /No measurements/);
     assert.equal(await dialog.evaluate(d => d.scrollHeight), height);
   }
 
@@ -178,14 +196,14 @@ async function testPracticeCanvas(page) {
       drawn = await choose(page, view);
       const texts = drawn.commands.filter(c => c.method === 'fillText').map(c => c.args[0]);
       const boundaries = view === 'pitch' ? (mode === 'pro' ? [30, 60, 100] : [50, 100, 200]) : (mode === 'pro' ? [50, 100, 150] : [80, 150, 250]);
-      assert.deepEqual(texts, ['0', ...boundaries.flatMap(v => [String(-v), `+${v}`]), view === 'pitch' ? 'cent' : 'ms']);
+      assert.deepEqual(texts, ['0', ...boundaries.flatMap(v => [String(-v), `+${v}`])]);
       const path = drawn.commands.find(c => c.method === 'fill' && c.color === (view === 'pitch' ? '#059669' : '#9333ea')).path;
       const arcs = path.filter(c => c[0] === 'arc'), triangles = path.filter(c => c[0] === 'closePath');
       assert.equal(arcs.length, 9); assert.equal(triangles.length, 2);
       assert.equal(arcs[0][2], 228); assert.equal(arcs.at(-1)[2], 24);
       assert.equal(arcs[4][2], 126); assert.ok(arcs[1][2] < 228 && arcs[1][2] > 211);
       // 두 계열 모두 같은 1초 끝 시각을 사용하며 0.5초는 공통 수평 중앙이다.
-      assert.equal(arcs[4][1], 44 + (drawn.width - 12 - 44) / 2);
+      assert.equal(arcs[4][1], 44 + (drawn.width - 44 - 44) / 2);
       const labels = drawn.commands.filter(c => c.method === 'fillText');
       const expectedColors = await page.evaluate(() => Object.fromEntries(['ok', 'bad', 'miss', 'early', 'late'].map(k => [k, getComputedStyle(document.querySelector(`.result-judge-${k}`)).color])));
       // Canvas는 색을 hex로 정규화하므로 브라우저에서 같은 문맥으로 비교한다.
@@ -194,7 +212,7 @@ async function testPracticeCanvas(page) {
         return Object.fromEntries(Object.entries(colors).map(([k,v]) => { ctx.fillStyle = v; return [k, ctx.fillStyle]; }));
       }, expectedColors);
       assert.equal(labels[1].color, view === 'pitch' ? normalized.ok : normalized.early);
-      assert.equal(labels[2].color, view === 'pitch' ? normalized.ok : normalized.late);
+      assert.equal(labels[2].color, view === 'pitch' ? normalized.ok : normalized.early);
       assert.equal(labels[3].color, normalized.bad); assert.equal(labels[5].color, normalized.miss);
       assert.ok(labels.slice(1, 7).every(c => c.args[2] > 24 && c.args[2] < 228));
       assert.ok(await chart.evaluate(c => {
@@ -231,6 +249,21 @@ async function testPracticeCanvas(page) {
     assert.equal(path.filter(c => c[0] === 'lineTo').length, path.length - 1);
   }
   assert.equal(await page.locator('.practice-graph-marker').count(), dense.features);
+  if (process.env.SCREENSHOT_PATH) {
+    const rect = await chart.boundingBox();
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + 126);
+    await page.locator('.practice-graph').screenshot({ path: process.env.SCREENSHOT_PATH.replace(/\.png$/, '-trend.png') });
+  }
+  // 급격히 꺾이는 선과 특이점의 실제 픽셀이 사각형 밖으로 돌출하지 않는지 확인한다.
+  assert.equal(await chart.evaluate(c => {
+    const dpr = c.width / c.getBoundingClientRect().width;
+    const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (x / dpr >= 43 && x / dpr <= c.width / dpr - 43 && y / dpr >= 23 && y / dpr <= 229) continue;
+      if (pixels[(y * c.width + x) * 4 + 3]) return false;
+    }
+    return true;
+  }), true);
   await choose(page, 'pitch'); drawn = await drawing(page);
   const batches = drawn.commands.filter(c => c.method === 'fill' && c.color === '#059669');
   assert.ok(batches.length > 1);
@@ -252,7 +285,7 @@ async function testPracticeCanvas(page) {
     for (const view of ['trend', 'pitch', 'timing']) {
       drawn = await choose(page, view);
       assert.equal(await page.locator('.practice-graph-message').isVisible(), !single);
-      if (single) assert.ok(drawn.commands.some(c => c.method === 'fill' && c.path.some(p => p[0] === 'arc' && p[1] === drawn.width - 12)));
+      if (single) assert.ok(drawn.commands.some(c => c.method === 'fill' && c.path.some(p => p[0] === 'arc' && p[1] === drawn.width - 44)));
     }
   }
   // 교체 직후 닫기·Escape 후 예약된 그리기가 해제한 Canvas를 다시 할당하지 않는다.

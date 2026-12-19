@@ -1,8 +1,7 @@
-/** 표시 보간·압축·저장 DTO의 경계 및 장시간 용량 검사. */
+/** 현재 포맷의 표시 압축·검증·장시간 용량 검사. */
 import assert from "node:assert/strict";
-import { createPracticeGraphDisplayCollector } from "../src/app/game/graph/calculate/practice_graph_display";
-import { createPracticeGraphInterpolation, getPracticeGraphInterpolatedValue } from "../src/app/game/graph/calculate/practice_graph_interpolation";
-import { canConnectPracticeGraphPoints, getPracticeGraphByteLength, isPracticeGraphData } from "../src/app/game/graph/data/practice_graph_data";
+import { createPracticeGraphDisplayCollector } from "./practice_graph_test_helpers";
+import { getPracticeGraphByteLength, isPracticeGraphData } from "../src/app/game/graph/data/practice_graph_data";
 import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "../src/app/game/graph/practice_graph_aggregate_types";
 import { PRACTICE_GRAPH_STATE as STATE } from "../src/app/game/graph/practice_graph_display_types";
 
@@ -17,42 +16,18 @@ function feature(atMs: number, minimum = 0.3): PracticeGraphFeature {
   return { series: "pitch", kind: "instant", segmentId: 0, startMs: atMs, endMs: atMs + 50, atMs, minimum, count: 2 };
 }
 
-const left = { series: "pitch" as const, atMs: 100, value: 0, breakBefore: false };
-const right = { ...left, atMs: 600, value: 1 };
-const evidence = { invalidInputCount: 1, hasRest: false, hasAttackExcluded: false, hasCollectionGap: false };
-for (const invalidInputCount of [1, 2, 3]) {
-  const span = createPracticeGraphInterpolation(left, right, { ...evidence, invalidInputCount });
-  assert.ok(span);
-  assert.equal(getPracticeGraphInterpolatedValue(span, 350), 0.5);
-  assert.equal(getPracticeGraphInterpolatedValue(span, 99), null);
-}
-for (const invalidInputCount of [0, 4, 1.5]) assert.equal(createPracticeGraphInterpolation(left, right, { ...evidence, invalidInputCount }), null);
-for (const flag of ["hasRest", "hasAttackExcluded", "hasCollectionGap"] as const) {
-  assert.equal(createPracticeGraphInterpolation(left, right, { ...evidence, [flag]: true }), null);
-}
-assert.equal(createPracticeGraphInterpolation(left, { ...right, atMs: 601 }, evidence), null);
-assert.equal(createPracticeGraphInterpolation(null, right, evidence), null);
-assert.equal(createPracticeGraphInterpolation(left, null, evidence), null);
-assert.equal(createPracticeGraphInterpolation(left, { ...right, series: "timing" }, evidence), null);
-assert.equal(left.value, 0);
-
-// 양쪽 실제 점과 표시 보간만 저장하고, 유효 0%와 값 부재를 구별한다.
+// 실측 0과 자료 부재를 구별하고 현재 결과를 독립 버퍼로 만든다.
 const exact = createPracticeGraphDisplayCollector(100, 1100, true);
 exact.addPoint(point(100, 0));
 exact.addPoint({ ...point(600), breakBefore: true });
-exact.addSpan(createPracticeGraphInterpolation(left, right, evidence)!);
 exact.addFeature(feature(700));
 const saved = exact.finish();
 assert.equal(isPracticeGraphData(saved), true);
 assert.deepEqual(structuredClone(saved), saved);
 assert.equal(saved.rows.pitch[0], 0);
-assert.equal(saved.rows.pitchState[0], STATE.valid | STATE.breakBefore);
+assert.equal(saved.rows.pitchState[0], STATE.valid);
 assert.equal(saved.rows.timingState[0], STATE.absent);
-assert.equal(saved.rows.pitchState[1], STATE.interpolated);
-assert.equal(saved.rows.startMs[1], 0);
-assert.equal(saved.rows.endMs[1], 500);
-assert.equal(canConnectPracticeGraphPoints(saved, "pitch", 0, 2), false);
-assert.equal(getPracticeGraphByteLength(saved), 35 * 3 + 32);
+assert.equal(getPracticeGraphByteLength(saved), 35 * 2 + 37);
 assert.deepEqual(exact.getRetainedCounts(), { rows: 0, features: 0 });
 assert.throws(() => exact.finish());
 
@@ -70,9 +45,9 @@ for (const mutate of [
   const invalid = structuredClone(saved); mutate(invalid); assert.equal(isPracticeGraphData(invalid), false);
 }
 assert.equal(isPracticeGraphData(null), false);
-assert.equal(isPracticeGraphData({ ...saved, graphFormatVersion: 2 }), false);
+for (const graphFormatVersion of [1, 2, 3, 5]) assert.equal(isPracticeGraphData({ ...saved, graphFormatVersion }), false);
 
-// 평균 미확정 원표본은 양옆과 연결하지 않는 단독 점이다.
+// 평균 미확정도 실제 점이며 Easy에서는 타이밍을 보관하지 않는다.
 const isolated = createPracticeGraphDisplayCollector(0, 1000, false);
 isolated.addPoint(point(100));
 isolated.addPoint({ ...point(200, 0), shortMean: null });
@@ -82,9 +57,6 @@ isolated.addPoint(point(500, 0, "timing"));
 const isolatedData = isolated.finish();
 assert.equal(isPracticeGraphData(isolatedData), true);
 assert.equal(isolatedData.rows.atMs.length, 4);
-assert.equal(canConnectPracticeGraphPoints(isolatedData, "pitch", 0, 1), false);
-assert.equal(canConnectPracticeGraphPoints(isolatedData, "pitch", 1, 2), false);
-assert.equal(canConnectPracticeGraphPoints(isolatedData, "pitch", 2, 3), true);
 
 // 정확히 1,000행은 무손실, 그 다음 행부터 제한된 대표값으로 전환한다.
 const threshold = createPracticeGraphDisplayCollector(0, 2000, true);
@@ -95,15 +67,12 @@ const thresholdData = threshold.finish();
 assert.equal(thresholdData.displayCompressed, true);
 assert.ok(thresholdData.rows.atMs.length <= 1000);
 
-// 1시간/양쪽 선의 72,000점과 2초마다 50ms 쉼. 저장 후보가 전체 입력량에 비례하지 않는다.
+// 1시간/양쪽 선의 72,000점. 저장 후보가 전체 입력량에 비례하지 않는다.
 const long = createPracticeGraphDisplayCollector(0, 3600000, true);
 const lowAt = 1234500;
 for (let i = 0; i < 36000; i += 1) {
   const atMs = i * 100;
   for (const series of ["pitch", "timing"] as const) long.addPoint(point(atMs, atMs === lowAt ? 0.05 : 0.8 + (i % 7) / 100, series));
-  if (i % 20 === 0) for (const series of ["pitch", "timing"] as const) {
-    long.addSpan({ series, startMs: atMs + 25, endMs: atMs + 75, kind: "rest", startValue: 0, endValue: 0 });
-  }
   if (i % 500 === 0) assert.ok(long.getRetainedCounts().rows <= 1000);
 }
 for (let i = 0; i < 300; i += 1) long.addFeature(feature(i * 10000, i === 123 ? 0.01 : 0.3));
@@ -120,22 +89,10 @@ for (const series of ["pitch", "timing"] as const) {
   const indices = Array.from(longData.rows.atMs.keys()).filter((i) => longData.rows.rowKind[i] === 0 && (longData.rows[`${series}State`][i] & 3) === STATE.valid);
   assert.ok(indices.some((i) => longData.rows.atMs[i] === lowAt && longData.rows[series][i] === 500));
   for (const i of indices) assert.ok([500, 8000, 8100, 8200, 8300, 8400, 8500, 8600].includes(longData.rows[series][i]));
-  assert.ok(longData.rows[`${series}State`].some((state) => state === STATE.mixed));
-  assert.equal(canConnectPracticeGraphPoints(longData, series, indices[0], indices[indices.length - 1]), false);
 }
 assert.ok(getPracticeGraphByteLength(longData) <= 43192);
 assert.deepEqual(structuredClone(longData), longData);
 assert.deepEqual(long.getRetainedCounts(), { rows: 0, features: 0 });
-
-// 시간대 경계에서 잘린 승인 보간은 원래 직선의 끝값을 유지한다.
-const clipped = createPracticeGraphDisplayCollector(0, 10000, true);
-for (let i = 0; i < 1001; i += 1) clipped.addPoint(point(i));
-clipped.addSpan({ series: "pitch", startMs: 50, endMs: 250, kind: "interpolated", startValue: 0, endValue: 1 });
-const clippedData = clipped.finish();
-assert.equal(isPracticeGraphData(clippedData), true);
-const bridges = Array.from(clippedData.rows.atMs.keys()).filter((i) => clippedData.rows.pitchState[i] === STATE.interpolated);
-assert.deepEqual(bridges.map((i) => [clippedData.rows.startMs[i], clippedData.rows.endMs[i], clippedData.rows.pitch[i], clippedData.rows.pitchEnd[i]]),
-  [[50, 100, 0, 2500], [100, 200, 2500, 7500], [200, 250, 7500, 10000]]);
 
 // Uint32 합계 초과는 래핑하거나 부분 결과를 저장하지 않는다.
 const overflow = createPracticeGraphDisplayCollector(0, 10000, true);

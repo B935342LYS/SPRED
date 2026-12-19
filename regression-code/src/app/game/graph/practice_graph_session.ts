@@ -14,10 +14,6 @@ export type PracticeGraphSession = {
   finish(): PracticeGraphDataV4;
   /** 계산 없이 해제한다. - 인수 : 없음. - 반환값 : 없음. */
   dispose(): void;
-  /** 정렬 대기량을 확인한다. - 인수 : 없음. - 반환값 : 0. */
-  getPendingCount(): number;
-  /** 연주 중 평균 버퍼가 없음을 확인한다. - 인수 : 없음. - 반환값 : 0. */
-  getBufferedSampleCount(): number;
   /** 기록 배열 사용량을 확인한다. - 인수 : 없음. - 반환값 : 수명·길이·용량. */
   getRecordStats(): PracticeGraphRecordStats;
 };
@@ -47,7 +43,5 @@ export function createPracticeGraphSession(timeline: PracticeGraphTimeline, mode
   }
   /** 결과 계산 없이 폐기한다. - 인수 : 없음. - 반환값 : 없음. */
   function dispose(): void { closed = true; recorder.dispose(); }
-  /** 연주 중 계산 버퍼와 정렬 대기는 없다. - 인수 : 없음. - 반환값 : 0. */
-  function emptyCount(): number { return 0; }
-  return { observe, finish, dispose, getPendingCount: emptyCount, getBufferedSampleCount: emptyCount, getRecordStats: recorder.getStats };
+  return { observe, finish, dispose, getRecordStats: recorder.getStats };
 }

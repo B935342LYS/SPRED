@@ -207,7 +207,7 @@ async function main() {
       }
     });
     assert.deepEqual(errors, []);
-    console.log('Practice graph browser: Canvas Trend/scatter, judgment lines, overflow, fixed height, DPR, lifecycle, legacy formats, Sync locks, pause/resume/reset, pointer/touch/keyboard, 320/768/1280px passed.');
+    console.log('Practice graph browser: Canvas Trend/scatter, judgment lines, overflow, fixed height, DPR, lifecycle, current format, Sync locks, pause/resume/reset, pointer/touch/keyboard, 320/768/1280px passed.');
   } finally { await browser.close(); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

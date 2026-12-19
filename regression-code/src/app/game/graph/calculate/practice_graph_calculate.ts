@@ -24,7 +24,7 @@ function scatter(count: number): PracticeGraphScatter {
 export function calculatePracticeGraph(record: PracticeGraphRecordView): PracticeGraphDataV4 {
   const { startMs, endMs } = record.range;
   const timingEnabled = record.conditions.mode !== "easy";
-  const display = createPracticeGraphDisplayCollector(startMs, endMs, timingEnabled, 3);
+  const display = createPracticeGraphDisplayCollector(startMs, endMs, timingEnabled);
   const resultScatter = { pitch: scatter(record.pitchCount), timing: scatter(record.timingCount) };
   const indices = { pitch: 0, timing: 0 };
   let sequence = 0, displayEndMs: number | null = null;
@@ -76,7 +76,6 @@ export function calculatePracticeGraph(record: PracticeGraphRecordView): Practic
     });
     for (const series of seriesList) { lanes[series].grade.finish(); lanes[series].precision.finish(); }
     const trend = display.finish();
-    if (trend.graphFormatVersion !== 3) throw new Error("Unexpected Trend format.");
     if (indices.pitch !== record.pitchCount || indices.timing !== record.timingCount) throw new Error("Scatter count mismatch.");
     const result: PracticeGraphDataV4 = { ...trend, graphFormatVersion: 4, judgeMode: record.conditions.mode,
       displayEndMs, scatter: resultScatter };

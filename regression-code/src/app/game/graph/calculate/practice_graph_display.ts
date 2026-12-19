@@ -1,33 +1,28 @@
 /** 채점 후 표시 데이터를 제한된 개수로 압축하여 최초 표시와 재열람에 공유한다. */
 import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "../practice_graph_aggregate_types";
-import type { PracticeGraphData, PracticeGraphDisplayPoint, PracticeGraphDisplaySpan } from "../practice_graph_display_types";
+import type { PracticeGraphTrendData, PracticeGraphDisplayPoint } from "../practice_graph_display_types";
 import { PRACTICE_GRAPH_STATE as STATE } from "../practice_graph_display_types";
-import { getPracticeGraphInterpolatedValue } from "./practice_graph_interpolation";
 
-/** 연결 경계 순번을 가진 표시점. 압축으로 경계점이 사라져도 연결을 복원하지 않는다. */
-type Point = PracticeGraphDisplayPoint & { connection: number };
-/** 점 또는 시간 범위. */
-type Row = { kind: "point"; value: Point } | { kind: "span"; value: PracticeGraphDisplaySpan };
+/** 확정된 실제 표시점. */
+type Point = PracticeGraphDisplayPoint;
 /** 특이점의 확정 요약. */
 type Feature = PracticeGraphFeature & { summarized: boolean };
-/** 한 시간대에서 보관하는 각 선의 대표값과 경계 요약. */
+/** 한 시간대에서 보관하는 각 선의 대표값. */
 type Bucket = {
-  first?: Point; last?: Point; minimum?: Point; maximum?: Point; span?: PracticeGraphDisplaySpan;
+  first?: Point; last?: Point; minimum?: Point; maximum?: Point;
 };
 
 /** 표시·특이점 개수 한도. 시간 창의 평균 계산 수치와 독립적이다. */
 export const PRACTICE_GRAPH_LIMITS = { rows: 1000, features: 256, timeBuckets: 100, featureBuckets: 32 } as const;
 
-/** 최종 데이터를 만드는 세션 소유 표시 수집기. */
+/** 최종 데이터를 만드는 종료 계산 소유 표시 수집기. */
 export type PracticeGraphDisplayCollector = {
   /** 확정 평균을 표시점으로 전달한다. - 인수 : point : 평균 출력. - 반환값 : 없음. */
   addPoint(point: Pick<PracticeGraphAveragePoint, "series" | "atMs" | "shortMean" | "rawAccuracy" | "breakBefore">): void;
-  /** 실제 공백 또는 승인된 보간을 전달한다. - 인수 : span : 원곡 시각 범위. - 반환값 : 없음. */
-  addSpan(span: PracticeGraphDisplaySpan): void;
   /** 확정 특이점을 전달한다. - 인수 : feature : 중복 없는 후보. - 반환값 : 없음. */
   addFeature(feature: PracticeGraphFeature): void;
   /** 데이터를 확정하고 내부 참조를 해제한다. - 인수 : 없음. - 반환값 : 독립 버퍼의 최종 데이터. */
-  finish(): PracticeGraphData;
+  finish(): PracticeGraphTrendData;
   /** 중단 시 모든 참조를 해제한다. - 인수 : 없음. - 반환값 : 없음. */
   dispose(): void;
   /** 내부 대표 항목 수를 확인한다. - 인수 : 없음. - 반환값 : 행/특이점 수. */
@@ -56,27 +51,25 @@ function bucketIndex(atMs: number, start: number, end: number, count: number): n
 function encodeValue(value: number): number { return Math.round(value * 10000); }
 
 /**
- * 1,000행 초과 시 각 시간대·선의 첫/끝/최소/최대와 공백 요약만 남긴다.
+ * 1,000행 초과 시 각 시간대·선의 첫/끝/최소/최대만 남긴다.
  * - 인수 : rangeStartMs : 연습 시작 원곡 시각
  * - 인수 : rangeEndMs : 연습 끝 원곡 시각
  * - 인수 : timingEnabled : Easy가 아닌지 여부
- * - 인수 : format : 기존 정확도 또는 연속 지표 포맷
  * - 반환값 : 메모리가 원표본 수에 비례해 증가하지 않는 수집기
  */
 export function createPracticeGraphDisplayCollector(
-  rangeStartMs: number, rangeEndMs: number, timingEnabled: boolean, format: 1 | 2 | 3 = 1,
+  rangeStartMs: number, rangeEndMs: number, timingEnabled: boolean,
 ): PracticeGraphDisplayCollector {
   if (!Number.isFinite(rangeStartMs) || !Number.isFinite(rangeEndMs) || rangeStartMs < 0 || rangeEndMs <= rangeStartMs) {
     throw new RangeError("Invalid graph display range.");
   }
-  let rows: Row[] = [];
+  let rows: Point[] = [];
   let features: Feature[] = [];
   const buckets = new Map<number, Bucket>();
   const featureBuckets = new Map<number, Feature>();
   let displayCompressed = false;
   let featuresCompressed = false;
   let closed = false;
-  const connections = { pitch: 0, timing: 0 };
   const previousMs = { pitch: -Infinity, timing: -Infinity };
 
   /** 유효 범위와 사용 상태를 검사한다. - 인수 : start : 시작. - 인수 : end : 끝. - 반환값 : 없음. */
@@ -105,55 +98,13 @@ export function createPracticeGraphDisplayCollector(
     return bucket;
   }
 
-  /**
-   * 분리된 공백이나 여러 종류의 범위를 혼합 범위로 요약한다.
-   * - 인수 : bucket : 시간대·선의 저장소
-   * - 인수 : span : 같은 시간대로 잘라낸 범위
-   * - 반환값 : 없음
-   */
-  function mergeSpan(bucket: Bucket, span: PracticeGraphDisplaySpan): void {
-    const old = bucket.span;
-    if (!old) { bucket.span = { ...span }; return; }
-    const sameContinuous = old.kind === span.kind && old.kind !== "interpolated" &&
-      old.startMs <= span.endMs && span.startMs <= old.endMs;
-    bucket.span = {
-      series: span.series, startMs: Math.min(old.startMs, span.startMs), endMs: Math.max(old.endMs, span.endMs),
-      kind: sameContinuous ? old.kind : "mixed", startValue: 0, endValue: 0,
-    };
-  }
-
-  /**
-   * 표시 항목을 시간대별 대표값과 범위로 요약한다.
-   * - 인수 : row : 표시점 또는 범위
-   * - 반환값 : 없음
-   */
-  function compressRow(row: Row): void {
-    if (row.kind === "point") {
-      const value = row.value;
-      const bucket = getBucket(bucketIndex(value.atMs, rangeStartMs, rangeEndMs, 100), value.series);
-      if (!bucket.first || value.atMs < bucket.first.atMs) bucket.first = value;
-      if (!bucket.last || value.atMs >= bucket.last.atMs) bucket.last = value;
-      if (!bucket.minimum || value.value < bucket.minimum.value) bucket.minimum = value;
-      if (!bucket.maximum || value.value > bucket.maximum.value) bucket.maximum = value;
-      return;
-    }
-    const span = row.value;
-    // 포맷 2 압축은 승인된 짧은 보간의 세부 위치를 생략한다. 이를 미측정 혼합 범위로 확대하지 않는다.
-    // 실제 단절은 원래 구간의 connection으로 보존되며 비압축 보간은 그대로 저장한다.
-    if (format === 2 && span.kind === "interpolated") return;
-    const width = (rangeEndMs - rangeStartMs) / 100;
-    const first = bucketIndex(span.startMs, rangeStartMs, rangeEndMs, 100);
-    const last = bucketIndex(span.endMs, rangeStartMs, rangeEndMs, 100);
-    for (let index = first; index <= last; index += 1) {
-      const startMs = Math.max(span.startMs, rangeStartMs + index * width);
-      const endMs = Math.min(span.endMs, rangeStartMs + (index + 1) * width);
-      if (startMs >= endMs) continue;
-      mergeSpan(getBucket(index, span.series), {
-        ...span, startMs, endMs,
-        startValue: getPracticeGraphInterpolatedValue(span, startMs) ?? 0,
-        endValue: getPracticeGraphInterpolatedValue(span, endMs) ?? 0,
-      });
-    }
+  /** 실제 표시점을 시간대의 첫/끝/최소/최대로 요약한다. - 인수 : value : 표시점. - 반환값 : 없음. */
+  function compressRow(value: Point): void {
+    const bucket = getBucket(bucketIndex(value.atMs, rangeStartMs, rangeEndMs, 100), value.series);
+    if (!bucket.first || value.atMs < bucket.first.atMs) bucket.first = value;
+    if (!bucket.last || value.atMs >= bucket.last.atMs) bucket.last = value;
+    if (!bucket.minimum || value.value < bucket.minimum.value) bucket.minimum = value;
+    if (!bucket.maximum || value.value > bucket.maximum.value) bucket.maximum = value;
   }
 
   /**
@@ -161,7 +112,7 @@ export function createPracticeGraphDisplayCollector(
    * - 인수 : row : 표시 항목
    * - 반환값 : 없음
    */
-  function addRow(row: Row): void {
+  function addRow(row: Point): void {
     if (displayCompressed) { compressRow(row); return; }
     rows.push(row);
     if (rows.length > PRACTICE_GRAPH_LIMITS.rows) {
@@ -178,25 +129,9 @@ export function createPracticeGraphDisplayCollector(
     if (point.atMs < previousMs[point.series]) throw new RangeError("Display points must be chronological per series.");
     const value = point.shortMean ?? point.rawAccuracy;
     checkValue(value);
-    // 최소 표본 미달 원표본은 양옆 연결을 끊어 단독 점으로 남긴다.
-    if (format !== 3 && (point.breakBefore || point.shortMean === null)) connections[point.series] += 1;
-    const display: Point = { series: point.series, atMs: point.atMs, value,
-      breakBefore: point.breakBefore, connection: connections[point.series] };
+    const display: Point = { series: point.series, atMs: point.atMs, value };
     previousMs[point.series] = point.atMs;
-    addRow({ kind: "point", value: display });
-    if (format !== 3 && point.shortMean === null) connections[point.series] += 1;
-  }
-
-  /** 실제 공백과 승인된 보간만 받는다. - 인수 : span : 원곡 범위. - 반환값 : 없음. */
-  function addSpan(span: PracticeGraphDisplaySpan): void {
-    if (format === 3) throw new Error("Point-only graph does not accept spans.");
-    checkRange(span.startMs, span.endMs);
-    if (span.endMs <= span.startMs) throw new RangeError("Graph spans must have positive duration.");
-    checkValue(span.startValue); checkValue(span.endValue);
-    if (span.series === "timing" && !timingEnabled) return;
-    if (span.kind === "interpolated" && span.endMs - span.startMs > 500 + 1e-7) throw new RangeError("Interpolation exceeds 500ms.");
-    if (span.kind !== "interpolated" && (span.startValue !== 0 || span.endValue !== 0)) throw new RangeError("Gap must not contain accuracy.");
-    addRow({ kind: "span", value: { ...span } });
+    addRow(display);
   }
 
   /**
@@ -244,13 +179,12 @@ export function createPracticeGraphDisplayCollector(
   }
 
   /** 시간대별 대표값을 중복 없이 꺼낸다. - 인수 : 없음. - 반환값 : 최대 1,000행. */
-  function collectRows(): Row[] {
+  function collectRows(): Point[] {
     if (!displayCompressed) return rows.slice();
-    const result: Row[] = [];
+    const result: Point[] = [];
     for (const bucket of buckets.values()) {
       const points = new Set([bucket.first, bucket.last, bucket.minimum, bucket.maximum]);
-      for (const point of points) if (point) result.push({ kind: "point", value: point });
-      if (bucket.span) result.push({ kind: "span", value: bucket.span });
+      for (const point of points) if (point) result.push(point);
     }
     return result;
   }
@@ -261,14 +195,12 @@ export function createPracticeGraphDisplayCollector(
   }
 
   /** 최종 DTO를 독립된 실제 길이 배열로 반환한다. - 인수 : 없음. - 반환값 : 최종 그래프. */
-  function finish(): PracticeGraphData {
+  function finish(): PracticeGraphTrendData {
     checkRange(rangeStartMs);
     const selected = collectRows();
-    /** 행의 대표 시각을 얻는다. - 인수 : row : 표시 항목. - 반환값 : 원곡 ms. */
-    const at = (row: Row): number => row.kind === "point" ? row.value.atMs : (row.value.startMs + row.value.endMs) / 2;
-    selected.sort((a, b) => at(a) - at(b) || a.value.series.localeCompare(b.value.series));
-    const base = {
-      graphFormatVersion: 1 as const, rangeStartMs, rangeEndMs, timingEnabled, displayCompressed, featuresCompressed,
+    selected.sort((a, b) => a.atMs - b.atMs || a.series.localeCompare(b.series));
+    const data: PracticeGraphTrendData = {
+      rangeStartMs, rangeEndMs, timingEnabled, displayCompressed, featuresCompressed,
       rows: {
         startMs: new Float64Array(selected.length), endMs: new Float64Array(selected.length), atMs: new Float64Array(selected.length),
         rowKind: new Uint8Array(selected.length), pitch: new Uint16Array(selected.length), pitchEnd: new Uint16Array(selected.length),
@@ -276,49 +208,29 @@ export function createPracticeGraphDisplayCollector(
         pitchState: new Uint8Array(selected.length).fill(STATE.absent), timingState: new Uint8Array(selected.length).fill(STATE.absent),
       },
       features: { startMs: new Float64Array(0), endMs: new Float64Array(0), atMs: new Float64Array(0),
-        minimum: new Uint16Array(0), count: new Uint32Array(0), kind: new Uint8Array(0), series: new Uint8Array(0) },
+        minimum: new Uint16Array(0), count: new Uint32Array(0), kind: new Uint8Array(0), series: new Uint8Array(0), rawError: new Float32Array(0), errorSource: new Uint8Array(0) },
     };
-    const data: PracticeGraphData = format === 1 ? base : {
-      ...base, ...(format === 2 ? { graphFormatVersion: 2 as const, axisKind: "linear" as const } : { graphFormatVersion: 3 as const }),
-      features: { ...base.features, rawError: new Float32Array(0), errorSource: new Uint8Array(0) },
-    };
-    const lastConnection = { pitch: -1, timing: -1 };
+    // 포맷 분기 없이 실제 표시점만 같은 배열 계약으로 기록한다.
     for (let index = 0; index < selected.length; index += 1) {
-      const row = selected[index];
-      const series = row.value.series;
-      data.rows.atMs[index] = at(row) - rangeStartMs;
-      if (row.kind === "point") {
-        const point = row.value;
-        data.rows.startMs[index] = data.rows.endMs[index] = point.atMs - rangeStartMs;
-        data.rows[series][index] = data.rows[`${series}End`][index] = encodeValue(point.value);
-        data.rows[`${series}State`][index] = STATE.valid | (format !== 3 && lastConnection[series] !== point.connection ? STATE.breakBefore : 0);
-        lastConnection[series] = point.connection;
-      } else {
-        const span = row.value;
-        data.rows.rowKind[index] = 1;
-        data.rows.startMs[index] = span.startMs - rangeStartMs;
-        data.rows.endMs[index] = span.endMs - rangeStartMs;
-        data.rows[series][index] = encodeValue(span.startValue);
-        data.rows[`${series}End`][index] = encodeValue(span.endValue);
-        data.rows[`${series}State`][index] = STATE[span.kind];
-      }
+      const point = selected[index], series = point.series;
+      data.rows.atMs[index] = data.rows.startMs[index] = data.rows.endMs[index] = point.atMs - rangeStartMs;
+      data.rows[series][index] = data.rows[`${series}End`][index] = encodeValue(point.value);
+      data.rows[`${series}State`][index] = STATE.valid;
     }
     const selectedFeatures = featuresCompressed ? [...featureBuckets.values()] : features.slice();
     selectedFeatures.sort((a, b) => a.atMs - b.atMs || a.series.localeCompare(b.series) || FEATURE_KIND[a.kind] - FEATURE_KIND[b.kind]);
     const count = selectedFeatures.length;
     data.features = { startMs: new Float64Array(count), endMs: new Float64Array(count), atMs: new Float64Array(count),
       minimum: new Uint16Array(count), count: new Uint32Array(count), kind: new Uint8Array(count), series: new Uint8Array(count),
-      ...(data.graphFormatVersion !== 1 ? { rawError: new Float32Array(count), errorSource: new Uint8Array(count) } : {}) } as typeof data.features;
+      rawError: new Float32Array(count), errorSource: new Uint8Array(count) };
     for (let index = 0; index < count; index += 1) {
       const feature = selectedFeatures[index];
       data.features.startMs[index] = feature.startMs - rangeStartMs;
       data.features.endMs[index] = feature.endMs - rangeStartMs;
       data.features.atMs[index] = feature.atMs - rangeStartMs;
       data.features.minimum[index] = encodeValue(feature.minimum);
-      if (data.graphFormatVersion !== 1) {
-        data.features.rawError[index] = feature.rawError ?? 0;
-        data.features.errorSource[index] = feature.errorSource === "measured" ? 1 : feature.errorSource === "trem" ? 2 : 0;
-      }
+      data.features.rawError[index] = feature.rawError ?? 0;
+      data.features.errorSource[index] = feature.errorSource === "measured" ? 1 : feature.errorSource === "trem" ? 2 : 0;
       data.features.count[index] = feature.count;
       data.features.kind[index] = FEATURE_KIND[feature.kind] | (feature.summarized ? 16 : 0);
       data.features.series[index] = feature.series === "pitch" ? 0 : 1;
@@ -332,5 +244,5 @@ export function createPracticeGraphDisplayCollector(
     return { rows: displayCompressed ? collectRows().length : rows.length,
       features: featuresCompressed ? featureBuckets.size : features.length };
   }
-  return { addPoint, addSpan, addFeature, finish, dispose, getRetainedCounts };
+  return { addPoint, addFeature, finish, dispose, getRetainedCounts };
 }

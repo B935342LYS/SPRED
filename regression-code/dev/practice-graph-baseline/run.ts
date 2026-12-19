@@ -30,10 +30,9 @@ function main(): void {
   const results: Record<string, unknown> = {}, metrics: unknown[] = [];
   for (const fixture of baselineFixtures()) {
     const session = createPracticeGraphSession(fixture.timeline, fixture.mode);
-    let peak = 0, peakRecordBytes = 0, peakRecordCapacity = 0;
+    let peakRecordBytes = 0, peakRecordCapacity = 0;
     for (const item of fixture.observations) {
       session.observe(item.seconds, item.sample);
-      peak = Math.max(peak, session.getBufferedSampleCount());
       peakRecordBytes = Math.max(peakRecordBytes, session.getRecordStats().usedBytes);
       peakRecordCapacity = Math.max(peakRecordCapacity, session.getRecordStats().allocatedBytes);
     }
@@ -61,7 +60,7 @@ function main(): void {
         if (repeat >= 0) { observeTotals.push(total); finishes.push(elapsed); disposals.push(disposeMs); }
       }
       metrics.push({ name: fixture.name, attempts: fixture.observations.length, rows: data.rows.atMs.length,
-        features: data.features.atMs.length, dtoBytes: getPracticeGraphByteLength(data), peakBufferedReferences: peak,
+        features: data.features.atMs.length, dtoBytes: getPracticeGraphByteLength(data),
         peakRecordUsedBytes: peakRecordBytes, peakRecordAllocatedBytes: peakRecordCapacity,
         observeTotalMs: distribution(observeTotals), observeCallMs: distribution(calls), finishMs: distribution(finishes), disposeMs: distribution(disposals) });
     }
