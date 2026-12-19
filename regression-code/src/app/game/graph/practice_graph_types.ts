@@ -1,8 +1,8 @@
 /**
  * Practice 그래프의 관측 입력 계약을 정의한다. 저장 DTO와 채점 요약은 별도 경계다.
  */
-import type { TrackId } from "../../core/score/types";
-import type { GameScoringSampleResult } from "./game_types";
+import type { TrackId } from "../../../core/score/types";
+import type { GameScoringSampleResult } from "../game_types";
 
 /** Input Sync 적용 후 원곡 기준 ms의 반열린 시간 범위. */
 export type PracticeGraphRange = Readonly<{ startMs: number; endMs: number }>;

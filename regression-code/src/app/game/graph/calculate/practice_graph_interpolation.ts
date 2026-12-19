@@ -1,7 +1,7 @@
 /** 짧은 입력 무효만 표시용으로 연결한다. 집계기나 채점 상태에는 접근하지 않는다. */
 import type {
   PracticeGraphDisplayPoint, PracticeGraphDisplaySpan, PracticeGraphGapEvidence,
-} from "./practice_graph_display_types";
+} from "../practice_graph_display_types";
 
 /**
  * 누락 1~3회·양 끝 500ms 이내이고 다른 단절 원인이 없을 때만 보간 범위를 만든다.

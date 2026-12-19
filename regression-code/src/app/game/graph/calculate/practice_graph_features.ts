@@ -3,7 +3,7 @@ import { PracticeGraphBuffer } from "./practice_graph_buffer";
 import type {
   PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphIndexedSample,
   PracticeGraphSeries,
-} from "./practice_graph_aggregate_types";
+} from "../practice_graph_aggregate_types";
 
 const EPSILON = 1e-7;
 

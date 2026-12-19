@@ -1,10 +1,10 @@
 /**
  * analyzer 출력의 실제 발음 구간으로 그래프 전용 쉼 경계를 만든다. 채점 후보는 변경하지 않는다.
  */
-import type { AnalysisResult } from "../../core/analyze/types";
-import type { TrackId } from "../../core/score/types";
-import type { TickTimeMapper } from "../../audio/audio_types";
-import type { PracticeGraphRange, PracticeGraphTimeline } from "./practice_graph_types";
+import type { AnalysisResult } from "../../../../core/analyze/types";
+import type { TrackId } from "../../../../core/score/types";
+import type { TickTimeMapper } from "../../../../audio/audio_types";
+import type { PracticeGraphRange, PracticeGraphTimeline } from "../practice_graph_types";
 
 /**
  * 연습 범위 안의 활성 NoteEvent 구간을 합치고 여집합을 실제 쉼으로 만든다.

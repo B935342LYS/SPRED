@@ -10,10 +10,10 @@ import {
 } from "../src/app/game/game_judge";
 import { createEmptyGameScoreSummary } from "../src/app/game/game_types";
 import type { GamePitchFrame, PracticeJudgeMode } from "../src/app/game/game_types";
-import { createPracticeGraphInput } from "../src/app/game/practice_graph_input";
+import { createPracticeGraphInput } from "../src/app/game/graph/data/practice_graph_input";
 import {
   buildPracticeGraphTimeline, getPracticeGraphRestsBetween, isPracticeGraphSounding,
-} from "../src/app/game/practice_graph_timeline";
+} from "../src/app/game/graph/data/practice_graph_timeline";
 
 // 초 단위 fixture를 tick과 1:1 대응시켜 판정 경계 기대값을 직접 읽을 수 있게 한다.
 const mapper: TickTimeMapper = {

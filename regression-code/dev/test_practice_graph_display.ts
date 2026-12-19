@@ -1,10 +1,10 @@
 /** 표시 보간·압축·저장 DTO의 경계 및 장시간 용량 검사. */
 import assert from "node:assert/strict";
-import { createPracticeGraphDisplayCollector } from "../src/app/game/practice_graph_display";
-import { createPracticeGraphInterpolation, getPracticeGraphInterpolatedValue } from "../src/app/game/practice_graph_interpolation";
-import { canConnectPracticeGraphPoints, getPracticeGraphByteLength, isPracticeGraphData } from "../src/app/game/practice_graph_data";
-import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "../src/app/game/practice_graph_aggregate_types";
-import { PRACTICE_GRAPH_STATE as STATE } from "../src/app/game/practice_graph_display_types";
+import { createPracticeGraphDisplayCollector } from "../src/app/game/graph/calculate/practice_graph_display";
+import { createPracticeGraphInterpolation, getPracticeGraphInterpolatedValue } from "../src/app/game/graph/calculate/practice_graph_interpolation";
+import { canConnectPracticeGraphPoints, getPracticeGraphByteLength, isPracticeGraphData } from "../src/app/game/graph/data/practice_graph_data";
+import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "../src/app/game/graph/practice_graph_aggregate_types";
+import { PRACTICE_GRAPH_STATE as STATE } from "../src/app/game/graph/practice_graph_display_types";
 
 /** 평균 출력 fixture. - 인수 : atMs : 시각. - 인수 : value : 정확도. - 인수 : series : 선. - 반환값 : 확정 평균. */
 function point(atMs: number, value = 1, series: PracticeGraphSeries = "pitch"): PracticeGraphAveragePoint {

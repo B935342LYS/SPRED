@@ -1,11 +1,11 @@
 /** 연속 지표·축·보간 경계·대표 오차 저장의 동작 계약을 검증한다. */
 import assert from "node:assert/strict";
-import { practicePrecision } from "../src/app/game/practice_graph_precision";
-import { createPracticeGraphSession } from "../src/app/game/practice_graph_session";
-import { createPracticeGraphDisplayCollector } from "../src/app/game/practice_graph_display";
-import { getPracticeGraphByteLength, isPracticeGraphData, canConnectPracticeGraphPoints } from "../src/app/game/practice_graph_data";
+import { practicePrecision } from "../src/app/game/graph/calculate/practice_graph_precision";
+import { createPracticeGraphSession } from "../src/app/game/graph/practice_graph_session";
+import { createPracticeGraphDisplayCollector } from "../src/app/game/graph/calculate/practice_graph_display";
+import { getPracticeGraphByteLength, isPracticeGraphData, canConnectPracticeGraphPoints } from "../src/app/game/graph/data/practice_graph_data";
 import type { GameScoringSampleResult } from "../src/app/game/game_types";
-import type { PracticeGraphData } from "../src/app/game/practice_graph_display_types";
+import type { PracticeGraphData } from "../src/app/game/graph/practice_graph_display_types";
 
 /** 오차와 관측을 독립 지정한다. - 인수 : atMs : 시각. - 인수 : error : 음정 오차. - 반환값 : 판정. */
 function sample(atMs: number, error = 0): GameScoringSampleResult {

@@ -1,7 +1,7 @@
 /** 채점 후 표시 데이터를 제한된 개수로 압축하여 최초 표시와 재열람에 공유한다. */
-import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "./practice_graph_aggregate_types";
-import type { PracticeGraphData, PracticeGraphDisplayPoint, PracticeGraphDisplaySpan } from "./practice_graph_display_types";
-import { PRACTICE_GRAPH_STATE as STATE } from "./practice_graph_display_types";
+import type { PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSeries } from "../practice_graph_aggregate_types";
+import type { PracticeGraphData, PracticeGraphDisplayPoint, PracticeGraphDisplaySpan } from "../practice_graph_display_types";
+import { PRACTICE_GRAPH_STATE as STATE } from "../practice_graph_display_types";
 import { getPracticeGraphInterpolatedValue } from "./practice_graph_interpolation";
 
 /** 연결 경계 순번을 가진 표시점. 압축으로 경계점이 사라져도 연결을 복원하지 않는다. */

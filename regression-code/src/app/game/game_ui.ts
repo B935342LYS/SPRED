@@ -6,8 +6,8 @@ import type {
   AppDom,
   AppState,
 } from "../app_types";
-import type { PracticeGraphData } from "./practice_graph_display_types";
-import { renderPracticeGraph } from "./practice_graph_ui";
+import type { PracticeGraphData } from "./graph/practice_graph_display_types";
+import { renderPracticeGraph } from "./graph/render/practice_graph_ui";
 import {
   type GamePitchFrame,
   type GameScoreSummary,

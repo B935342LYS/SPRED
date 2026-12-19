@@ -1,9 +1,9 @@
 /** 그래프 중심 평균·실수 검출·경계·장시간 메모리의 회귀 검사. */
 import assert from "node:assert/strict";
-import { createPracticeGraphAggregator } from "../src/app/game/practice_graph_aggregate";
+import { createPracticeGraphAggregator } from "../src/app/game/graph/calculate/practice_graph_aggregate";
 import type {
   PracticeGraphAveragePoint, PracticeGraphFeature, PracticeGraphSample, PracticeGraphSeries,
-} from "../src/app/game/practice_graph_aggregate_types";
+} from "../src/app/game/graph/practice_graph_aggregate_types";
 
 /**
  * 시간·정확도·대상으로 유효 표본을 만든다.

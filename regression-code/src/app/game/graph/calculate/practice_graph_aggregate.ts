@@ -4,7 +4,7 @@ import { PracticeGraphFeatureDetector } from "./practice_graph_features";
 import type {
   PracticeGraphAggregator, PracticeGraphAggregateSink, PracticeGraphAveragePoint,
   PracticeGraphIndexedSample, PracticeGraphSample, PracticeGraphSeries,
-} from "./practice_graph_aggregate_types";
+} from "../practice_graph_aggregate_types";
 
 const EPSILON = 1e-7;
 

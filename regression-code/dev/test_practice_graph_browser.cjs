@@ -122,8 +122,8 @@ async function main() {
     assert.doesNotMatch(await page.locator('.practice-graph-readout').textContent(), /타이밍/);
     // 짧고 가파른 보간만 숨기고 실제 점·특이점과 평평한 보간은 보존한다.
     await page.evaluate(async () => {
-      const { createPracticeGraphDisplayCollector } = await import('/src/app/game/practice_graph_display.ts');
-      const { renderPracticeGraph } = await import('/src/app/game/practice_graph_ui.ts');
+      const { createPracticeGraphDisplayCollector } = await import('/src/app/game/graph/calculate/practice_graph_display.ts');
+      const { renderPracticeGraph } = await import('/src/app/game/graph/render/practice_graph_ui.ts');
       const collector = createPracticeGraphDisplayCollector(0, 100000, true);
       for (const atMs of [0, 300, 20000, 20500, 100000]) collector.addPoint({ series: 'pitch', atMs,
         shortMean: atMs === 300 ? 0 : 1, rawAccuracy: 1, breakBefore: true });
@@ -147,8 +147,8 @@ async function main() {
     }
     // 포맷 2의 자동 축, 대표 오차, 대응점 없는 마커와 직렬화 복원을 확인한다.
     await page.evaluate(async () => {
-      const { createPracticeGraphDisplayCollector } = await import('/src/app/game/practice_graph_display.ts');
-      const { renderPracticeGraph } = await import('/src/app/game/practice_graph_ui.ts');
+      const { createPracticeGraphDisplayCollector } = await import('/src/app/game/graph/calculate/practice_graph_display.ts');
+      const { renderPracticeGraph } = await import('/src/app/game/graph/render/practice_graph_ui.ts');
       const collector = createPracticeGraphDisplayCollector(0, 3000, true, 3);
       for (let i = 0; i < 20; i++) collector.addPoint({ series: 'pitch', atMs: i * 100,
         shortMean: .9 + i / 1000, rawAccuracy: .9, breakBefore: false });
@@ -175,8 +175,8 @@ async function main() {
     }
     // 압축되는 3분 연주와 반복 누락에서도 점만 남지 않고 실제 선이 이어지는지 확인한다.
     await page.evaluate(async () => {
-      const { createPracticeGraphSession } = await import('/src/app/game/practice_graph_session.ts');
-      const { renderPracticeGraph } = await import('/src/app/game/practice_graph_ui.ts');
+      const { createPracticeGraphSession } = await import('/src/app/game/graph/practice_graph_session.ts');
+      const { renderPracticeGraph } = await import('/src/app/game/graph/render/practice_graph_ui.ts');
       const session = createPracticeGraphSession({ range: { startMs: 0, endMs: 180000 },
         sounding: [{ startMs: 0, endMs: 70000 }, { startMs: 80000, endMs: 180000 }],
         rests: [{ startMs: 70000, endMs: 80000 }] }, 'standard');
@@ -200,8 +200,8 @@ async function main() {
     }
     // 선형 축의 중간 높이와 긴 공백 호버가 실제 관측값을 가리키는지 확인한다.
     await page.evaluate(async () => {
-      const { createPracticeGraphDisplayCollector } = await import('/src/app/game/practice_graph_display.ts');
-      const { renderPracticeGraph } = await import('/src/app/game/practice_graph_ui.ts');
+      const { createPracticeGraphDisplayCollector } = await import('/src/app/game/graph/calculate/practice_graph_display.ts');
+      const { renderPracticeGraph } = await import('/src/app/game/graph/render/practice_graph_ui.ts');
       const collector = createPracticeGraphDisplayCollector(0, 20000, true, 3);
       collector.addPoint({ series: 'pitch', atMs: 0, rawAccuracy: 1, shortMean: null, breakBefore: true });
       collector.addPoint({ series: 'pitch', atMs: 10000, rawAccuracy: .5, shortMean: null, breakBefore: true });

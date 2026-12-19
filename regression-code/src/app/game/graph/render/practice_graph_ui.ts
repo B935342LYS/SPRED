@@ -1,8 +1,8 @@
 /** 결과창에서 최종 DTO를 SVG로 표시하고 포인터·터치·키보드 조회를 제공한다. */
-import type { PracticeGraphData } from "./practice_graph_display_types";
-import type { PracticeGraphSeries } from "./practice_graph_aggregate_types";
-import { isPracticeGraphData } from "./practice_graph_data";
-import { PRACTICE_GRAPH_STATE as STATE } from "./practice_graph_display_types";
+import type { PracticeGraphData } from "../practice_graph_display_types";
+import type { PracticeGraphSeries } from "../practice_graph_aggregate_types";
+import { isPracticeGraphData } from "../data/practice_graph_data";
+import { PRACTICE_GRAPH_STATE as STATE } from "../practice_graph_display_types";
 
 const NS = "http://www.w3.org/2000/svg";
 /** SVG 요소를 만든다. - 인수 : tag : 태그. - 인수 : attributes : 속성. - 반환값 : SVG 요소. */

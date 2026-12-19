@@ -1,7 +1,7 @@
 /** 최종 그래프의 저장 경계 검증과 선 연결 규칙. 원표본을 재생성하지 않는다. */
-import type { PracticeGraphData } from "./practice_graph_display_types";
-import type { PracticeGraphSeries } from "./practice_graph_aggregate_types";
-import { PRACTICE_GRAPH_STATE as STATE } from "./practice_graph_display_types";
+import type { PracticeGraphData } from "../practice_graph_display_types";
+import type { PracticeGraphSeries } from "../practice_graph_aggregate_types";
+import { PRACTICE_GRAPH_STATE as STATE } from "../practice_graph_display_types";
 
 /** 객체 필드를 안전하게 읽는다. - 인수 : value : 외부 값. - 반환값 : 객체 여부. */
 function isObject(value: unknown): value is Record<string, unknown> {

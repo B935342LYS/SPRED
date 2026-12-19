@@ -346,7 +346,8 @@ Extensions:
 - `docs/3.17-practice-accuracy-graph-spec.md` — Practice 채점 개편, 결과 그래프, 기록 저장 설계
 - `docs/3.17.3-practice-line-graph-revision-spec.md` — 현행 포맷 3·고정 선형 Trend·화면용 대표점 축소 명세. 로컬 구현 완료.
 - `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation 전환과 부호 오차 수집·저장·병목 검토. 확정 정책과 미결 세부값을 구분한 구현 전 명세.
-- `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리의 단계 0~6 계획. 미착수.
+- `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~1 완료, 다음 단계 2.
+- `docs/3.17.6-practice-graph-record-contract.md` — 단계 0 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선, Node/브라우저 측정. 새 제품 계약은 미적용.
 - `docs/3.3-third-extension-candidate-spec.md`
 
 Appendix:
@@ -355,7 +356,8 @@ Appendix:
 ## 6. Document Status
 
 `feature-draft`
-- `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 기준선·경로 정리·공통 기록·종료 계산·Canvas·성능·정리 단계, 제품 미적용.
+- `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0 기준선·계약 및 단계 1 경로 정리 완료, 단계 2~6 미착수.
+- `3.17.6-practice-graph-record-contract.md` — 단계 0 확정 구현 계약·검증 기록. 신규 포맷/수집기는 아직 제품 미적용.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 추가의 확정 정책 및 구현 전 검토. 기준 축 범위·부호·Trem/Easy·화면 전환·경계선을 확정했다. 내부 여백 수치·표본 상한·초과 정책 등은 미결이며 제품 미적용.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
@@ -451,6 +453,21 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-19 Practice 그래프 단계 1 완료 — 다음은 Sync 잠금·공통 기록
+
+- 그래프 15개 파일을 `game/graph/`의 공유 타입/세션, `data/` 3개, `calculate/` 7개, `render/` 1개로 이동했다. 기존 파일명과 함수 본문을 유지했다. 매핑·검증은 [3.17.5 9절](3.17.5-practice-graph-architecture-plan.md#9-단계-1-완료--2026-12-19)을 따른다.
+- 제품·dev의 import 경로만 수정했다. AST 대조에서 26개 대상 파일의 import 이외 본문과 실제 참조 대상이 보존되었다. 이전 경로 잔존·순환 import·calculate UI 의존·judge→graph 역참조가 없다.
+- Node 24.22.3 typecheck·test:game·test:practice-graph-baseline·build 및 Chrome test:practice-graph-browser 통과. 8개 전체 DTO/점수 golden은 불변이다. 현재 제품은 기존 streaming/포맷 3/SVG이며 성능 개선을 주장하지 않는다.
+- 다음 단계 2는 Sync 허용 조건·캡처/저장 방어를 먼저 구현·검증하고 부호 전달·청크 기록을 연결한다. 단계 2~6 미착수. 기존 로컬 작업을 보존했고 커밋·배포는 하지 않았다.
+
+### 2026-12-19 Practice 그래프 단계 0 완료 — 다음은 경로 정리
+
+- [3.17.6](3.17.6-practice-graph-record-contract.md)에 공통 기록 37bytes/관측, 필드 소유권·봉인/폐기·Sync 허용 전이, 포맷 4·대표점 인덱스 계약을 정의했다. 최종 산점도는 Float64 시각/오차 16bytes/점으로 정해 ±600 경계 반올림 예외를 피한다. 이전 Float32/12bytes는 후보 이력이다.
+- `regression-code/dev/practice-graph-baseline/`에 실제 판정기 기반 8개 fixture·전체 DTO/점수 golden·측정 도구·원자료를 추가했다. 제품 src는 `b371e2c` 기준과 동일하며 파일 이동·기능 변경은 없다. 사용자의 기존 staged 문서 변경을 보존했다.
+- Node 24.22.3 typecheck·test:game·test:practice-graph-baseline·build, Chrome 159.0.8154.108 test:practice-graph-browser 통과. 3분/1시간/2시간 수집·완료·폐기와 SVG render/layout 기준선 확보. 실제 마이크·frame/heap/GC·저사양 실기기는 미측정이다.
+- 예열 1회+5회 Node 측정에서 1시간 합성 입력 observe 누적 중앙값 41.638ms, finish 0.216ms, 결과 배열 32,378bytes. 이는 기존 streaming의 고속 반복 합성 측정이며 실시간 지연이나 새 구조 성능이 아니다.
+- 다음은 3.17.5 단계 1: graph/data·calculate·render 이동과 import 정리만 수행하고 8개 결과 및 공식 검사 재대조. Sync 잠금/공통 기록은 단계 2다. 단계 1~6 미착수, 커밋·배포 없음.
 
 ### 2026-12-19 Practice 그래프 — 3.17.5.a 최신 제안 본 명세 반영
 

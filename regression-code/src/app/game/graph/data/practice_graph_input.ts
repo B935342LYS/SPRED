@@ -1,11 +1,11 @@
 /**
  * Practice 판정을 그래프 관측으로 변환한다. 기존 onset 소비·점수·요약 상태는 수정하지 않는다.
  */
-import type { GameScoringSampleResult, PracticeJudgeMode } from "./game_types";
+import type { GameScoringSampleResult, PracticeJudgeMode } from "../../game_types";
 import type {
   PracticeGraphInput, PracticeGraphObservation, PracticeGraphPitch,
   PracticeGraphTimeline, PracticeGraphTiming,
-} from "./practice_graph_types";
+} from "../practice_graph_types";
 import { getPracticeGraphRestsBetween, isPracticeGraphSounding } from "./practice_graph_timeline";
 
 const PITCH_ACCURACY = { Perfect: 1, Ok: 2 / 3, Bad: 1 / 3, Miss: 0 } as const;

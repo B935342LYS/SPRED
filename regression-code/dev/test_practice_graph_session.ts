@@ -1,9 +1,9 @@
 /** 실제 입력 변환부터 최종 DTO까지 재생 세션 경계 검사. */
 import assert from "node:assert/strict";
-import { createPracticeGraphSession } from "../src/app/game/practice_graph_session";
-import { isPracticeGraphData } from "../src/app/game/practice_graph_data";
+import { createPracticeGraphSession } from "../src/app/game/graph/practice_graph_session";
+import { isPracticeGraphData } from "../src/app/game/graph/data/practice_graph_data";
 import type { GameScoringSampleResult } from "../src/app/game/game_types";
-import type { PracticeGraphTimeline } from "../src/app/game/practice_graph_types";
+import type { PracticeGraphTimeline } from "../src/app/game/graph/practice_graph_types";
 
 /** 판정 결과 fixture. - 인수 : at : 초. - 인수 : onset : 새 타이밍 여부. - 반환값 : 독립 결과. */
 function sample(at: number, onset = true): GameScoringSampleResult {

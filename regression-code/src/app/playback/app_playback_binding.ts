@@ -4,9 +4,9 @@
 
 import type { GameHitEffectController } from "../game/game_hit_effect";
 import { createGameInputHistory } from "../game/game_input_history";
-import { createPracticeGraphSession, type PracticeGraphSession } from "../game/practice_graph_session";
-import { buildPracticeGraphTimeline } from "../game/practice_graph_timeline";
-import type { PracticeGraphData } from "../game/practice_graph_display_types";
+import { createPracticeGraphSession, type PracticeGraphSession } from "../game/graph/practice_graph_session";
+import { buildPracticeGraphTimeline } from "../game/graph/data/practice_graph_timeline";
+import type { PracticeGraphData } from "../game/graph/practice_graph_display_types";
 import type {
   AppDom,
   AppState,

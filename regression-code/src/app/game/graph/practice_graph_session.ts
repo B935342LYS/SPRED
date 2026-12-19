@@ -1,11 +1,11 @@
 /** 관측 시각순 입력을 등급 검출과 연속 표시 경로에 한 번씩 전달한다. */
-import { createPracticeGraphInput } from "./practice_graph_input";
-import { createPracticeGraphAggregator } from "./practice_graph_aggregate";
-import { createPracticeGraphDisplayCollector } from "./practice_graph_display";
-import { createPrecisionStream } from "./practice_graph_precision_stream";
-import { practicePrecision } from "./practice_graph_precision";
-import { getPracticeGraphRestsBetween, isPracticeGraphSounding } from "./practice_graph_timeline";
-import type { GameScoringSampleResult, PracticeJudgeMode } from "./game_types";
+import { createPracticeGraphInput } from "./data/practice_graph_input";
+import { createPracticeGraphAggregator } from "./calculate/practice_graph_aggregate";
+import { createPracticeGraphDisplayCollector } from "./calculate/practice_graph_display";
+import { createPrecisionStream } from "./calculate/practice_graph_precision_stream";
+import { practicePrecision } from "./calculate/practice_graph_precision";
+import { getPracticeGraphRestsBetween, isPracticeGraphSounding } from "./data/practice_graph_timeline";
+import type { GameScoringSampleResult, PracticeJudgeMode } from "../game_types";
 import type { PracticeGraphTimeline } from "./practice_graph_types";
 import type { PracticeGraphSeries, PracticeGraphSample } from "./practice_graph_aggregate_types";
 import type { PracticeGraphData } from "./practice_graph_display_types";

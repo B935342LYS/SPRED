@@ -1,5 +1,5 @@
 /** 실제 유효 관측만 시간 제한 중심 창으로 평활화한다. 쉼·누락의 표시 상태는 만들지 않는다. */
-import type { PracticeGraphSeries } from "./practice_graph_aggregate_types";
+import type { PracticeGraphSeries } from "../practice_graph_aggregate_types";
 import type { PracticeGraphDisplayCollector } from "./practice_graph_display";
 
 /** 짧은 평균 창의 실제 관측. */

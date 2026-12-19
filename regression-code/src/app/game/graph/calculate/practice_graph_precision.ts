@@ -1,5 +1,5 @@
 /** 연속 Precision의 고정 오차 환산. 채점에는 사용하지 않는다. */
-import type { PracticeGraphSeries } from "./practice_graph_aggregate_types";
+import type { PracticeGraphSeries } from "../practice_graph_aggregate_types";
 
 /** 오차를 연속 지표로 환산한다. - 인수 : series : 계열. - 인수 : error : cent/ms. - 반환값 : 0~1 지표. */
 export function practicePrecision(series: PracticeGraphSeries, error: number): number {
