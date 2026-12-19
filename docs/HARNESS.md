@@ -209,7 +209,7 @@ Code commentary guide:
 
 Read in this order for implementation work:
 
-Practice 작업은 9절 최상단 → [3.17](3.17-practice-accuracy-graph-spec.md) 7.8절 → [3.2](3.2-karaoke-game-mode-spec.md)와 [현행 판정 코드](../regression-code/src/app/game/game_judge.ts) 순서로 재개한다. MIDI 후속 검증은 `3.11-midi-import-spec.md` 14.15를 따른다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다.
+Practice 저장 작업은 9절 최상단 → [3.19.a](3.19.a-practice-storage-suggest.md) → [3.19](3.19-practice-storage-implementation-preparation.md)와 [3.17.1](3.17.1-practice-record-storage-design.md) 순서로 재개한다. 선행 판정 수정은 [3.2](3.2-karaoke-game-mode-spec.md)와 [현행 판정 코드](../regression-code/src/app/game/game_judge.ts)를 함께 확인한다. MIDI 후속 검증은 `3.11-midi-import-spec.md` 14.15를 따른다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다.
 
 1. `docs/1.8-parser-analyzer-pipeline-spec.md`
 2. `docs/1.9-mvp-analyzer-renderer-ui-spec.md`
@@ -349,6 +349,7 @@ Extensions:
 - `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~6 완료.
 - `docs/3.18-practice-pre-storage-refactoring.md` — 저장 전 구조 개선 적용 완료: Trend 세 배열, 검증/용량, 독립 결과, 모드 배율. 저장은 후속.
 - `docs/3.19-practice-storage-implementation-preparation.md` — 결과 불변성/그래프 검증 보강, 완주·그래프 오류·재시도 정책, 구현 순서·용량/조회 측정 계획. DB 미구현.
+- `docs/3.19.a-practice-storage-suggest.md` — 2026-12-20 검토 후 확정한 저장·열람 구현 지침. Easy 타이밍·트랙 순서 보완, 작성 구조 기반 식별, 버전별 Top 10. 구현 전.
 - `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
 - `docs/3.17.6-practice-graph-record-contract.md` — 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선·측정. 제품 적용 완료, 3.18의 최신 배열 계약을 함께 따른다.
 - `docs/3.3-third-extension-candidate-spec.md`
@@ -363,6 +364,7 @@ Appendix:
 - `3.17.6-practice-graph-record-contract.md` — 확정 구현 계약·검증 기록. 공통 수집기/포맷 4 제품 적용 완료. 단계 0 당시 상태와 후속 완료 기록을 구분한다.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 정책·협의 이력. 제품 적용 완료이며 현행 표본 전체 보관과 화면 구현은 3.17.5·3.18을 따른다.
 - `3.19-practice-storage-implementation-preparation.md` — 저장 구현 준비 및 확정 정책. 결과/검증 보강 완료, 저장 기능과 한도 실측은 후속.
+- `3.19.a-practice-storage-suggest.md` — 검토·사용자 결정 반영 완료. 후속 구현 지침이며 구현 완료 명세가 아니다.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
 `active`
@@ -457,6 +459,15 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-20 Practice 저장 보완안 검토 완료·명세 확정
+
+- [3.19.a](3.19.a-practice-storage-suggest.md)를 사용자 검토 결과로 갱신하고 3.17 7절·3.17.1·3.19에 일치시켰다. 이번에는 문서만 수정했다. 아래 12월 19일 코드 보강 이후 저장·판정 코드는 추가 변경하지 않았다.
+- 행 순서는 식별에서 제외한다. Reverse는 원본을 바꾸지 않고 정상 Layout UI는 고음→저음을 유지한다. 외부에서 순서를 바꾼 파일도 같은 키로 취급하며 Gliss 중복 선택 예외는 별도 보정하지 않는다. 실제 고음 우선으로 Analyzer를 바꾸는 안은 적용하지 않는다.
+- Easy 합성 OnTime을 제거하고 기존 mixed-easy의 승인된 타이밍 차이만 검사한다. 나머지 점수/그래프 기준선은 보존한다. 트랙 동률 판정은 TRACK_IDS 순서를 사용하도록 후속 보완한다.
+- chartHash는 기존 parsed/indexes의 작성 셀 구조·시간축 설정·적용 난이도로 식별한다. cent 생략/0과 기본 음정/동일 절대 음정 지정은 합친다. Gliss 명시 ID·열 배치·슬롯 순서는 보존한다.
+- 채점 버전 통합 Top 10 제안은 철회했다. `[chartHash, judgeVersion]`별 상위 10건, 현재 버전 기본 표시, 전체 기록의 과거 버전 조회/삭제를 유지한다.
+- 다음: 3.19.a 2절 판정 정합성 수정·회귀 검사 → 실행 수명/완주 자격·레코드/식별 → IndexedDB/조회·재시도·삭제 → 용량/속도 실측 후 한도 확정. 이번 문서 반영에서는 테스트·빌드·커밋·배포를 하지 않았다.
 
 ### 2026-12-19 Practice 저장 구현 준비·정책 확정
 
