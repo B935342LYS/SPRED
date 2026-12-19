@@ -344,12 +344,13 @@ Extensions:
 - `docs/3.1-extension-roadmap.md`
 - `docs/3.2-karaoke-game-mode-spec.md`
 - `docs/3.17-practice-accuracy-graph-spec.md` — Practice 채점 개편, 결과 그래프, 기록 저장 설계
-- `docs/3.17.3-practice-line-graph-revision-spec.md` — 현행 포맷 3·고정 선형 Trend·화면용 대표점 축소 명세. 로컬 구현 완료.
-- `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation 전환과 부호 오차 수집·저장·병목 검토. 확정 정책과 미결 세부값을 구분한 구현 전 명세.
-- `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~5 완료, 다음 단계 6.
+- `docs/3.17.3-practice-line-graph-revision-spec.md` — 고정 선형 Trend·대표점 축소·최신 UI 명세. 과거 포맷 3 이력을 포함하며 현행 계약은 포맷 4.
+- `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation과 부호 오차 정책. 구현 완료 상태는 3.17.5·3.18 및 9절 최신 기록을 따른다.
+- `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~6 완료.
 - `docs/3.18-practice-pre-storage-refactoring.md` — 저장 전 구조 개선 적용 완료: Trend 세 배열, 검증/용량, 독립 결과, 모드 배율. 저장은 후속.
+- `docs/3.19-practice-storage-implementation-preparation.md` — 결과 불변성/그래프 검증 보강, 완주·그래프 오류·재시도 정책, 구현 순서·용량/조회 측정 계획. DB 미구현.
 - `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
-- `docs/3.17.6-practice-graph-record-contract.md` — 단계 0 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선, Node/브라우저 측정. 새 제품 계약은 미적용.
+- `docs/3.17.6-practice-graph-record-contract.md` — 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선·측정. 제품 적용 완료, 3.18의 최신 배열 계약을 함께 따른다.
 - `docs/3.3-third-extension-candidate-spec.md`
 
 Appendix:
@@ -359,12 +360,13 @@ Appendix:
 
 `feature-draft`
 - `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0~6 완료. UI 안정화 후 구포맷 지원 제거와 코드 정리까지 완료. 저장 미착수.
-- `3.17.6-practice-graph-record-contract.md` — 단계 0 확정 구현 계약·검증 기록. 신규 포맷/수집기는 아직 제품 미적용.
-- `3.17.4-practice-deviation-scatter-spec.md` — 산점도 추가의 확정 정책 및 구현 전 검토. 기준 축 범위·부호·Trem/Easy·화면 전환·경계선을 확정했다. 내부 여백 수치·표본 상한·초과 정책 등은 미결이며 제품 미적용.
+- `3.17.6-practice-graph-record-contract.md` — 확정 구현 계약·검증 기록. 공통 수집기/포맷 4 제품 적용 완료. 단계 0 당시 상태와 후속 완료 기록을 구분한다.
+- `3.17.4-practice-deviation-scatter-spec.md` — 산점도 정책·협의 이력. 제품 적용 완료이며 현행 표본 전체 보관과 화면 구현은 3.17.5·3.18을 따른다.
+- `3.19-practice-storage-implementation-preparation.md` — 저장 구현 준비 및 확정 정책. 결과/검증 보강 완료, 저장 기능과 한도 실측은 후속.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
 `active`
-- `3.17.3-practice-line-graph-revision-spec.md` — 현행 포맷 3 그래프 계약. 포맷 2 자동 축·공백 정책은 이력이다.
+- `3.17.3-practice-line-graph-revision-spec.md` — Trend 표시 기준. 포맷 1~3은 이력이며 현행 포맷 4 계약은 3.17.6·3.18을 따른다.
 - `2.14-touch-edit-and-pan-spec.md` — 터치 입력·현재 제스처 복원·두 손가락 이동의 task-local 구현 기준. 기존 모바일 편집 제외 정책의 예외는 본 문서 범위로 한정한다.
 - `1.0-development-spec.md`
 - `1.3-score-json-format.md`
@@ -455,6 +457,13 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-19 Practice 저장 구현 준비·정책 확정
+
+- [3.19](3.19-practice-storage-implementation-preparation.md)에 현행 구조 점검·준비 변경·저장 연결 순서·용량/조회 측정을 정리했다. 기존 결과 분리·TypedArray 소유권·대표점 캐시를 유지하며 대규모 리팩터링은 선행하지 않는다.
+- 사용자 확정: 그래프 오류에도 유효 점수/집계는 저장하고 오류를 표시한다. 처음부터 구간 연습 없이 시작한 현행 정상 종료는 전체 완주로 인정한다. 저장 실패 결과는 최근 1건만 메모리에 유지하고 다음 새 연주 실제 시작 시 폐기한다.
+- 결과 외피/판정 집계/그래프 상태를 freeze하고 그래프 최상위 미정의 필드를 거부한다. TypedArray 추가 복제나 점수/UI/재생 동작 변경은 없다. test:game·8개 기준선·build(TypeScript 포함) 통과. 브라우저·실제 마이크·DB 측정은 이번에 수행하지 않았다.
+- 다음은 실행 정보/완주 판별 → 레코드 계약/곡 식별 → IndexedDB → 조회/재시도 UI → 측정 후 한도 확정이다. 전체 건수 상한·경고 수치는 미정이다. 저장 기능·커밋·배포는 미착수.
 
 ### 2026-12-19 Practice 코드 가독성 정리 완료
 

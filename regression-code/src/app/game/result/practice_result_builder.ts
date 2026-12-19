@@ -53,8 +53,8 @@ export function buildPracticeResult(
     + summary.timingBadCount
     + summary.timingMissCount;
 
-  // 집계값을 복사해 원본 summary와 분리하고 그래프는 소유권만 넘긴다.
-  return {
+  // 집계값과 결과 외피를 고정해 비동기 소비 전의 변경을 막는다. 그래프 배열은 복제하지 않는다.
+  return Object.freeze({
     mode: start.mode,
     activeTrackIds: start.activeTrackIds,
     effectiveTrackDifficulty: start.effectiveTrackDifficulty,
@@ -66,25 +66,25 @@ export function buildPracticeResult(
     fullCombo: isFullComboSummary(summary),
     pitchAccuracyPercent: summary.accuracyPercent,
     timingAccuracyPercent: start.mode === "easy" || timingCount === 0 ? null : summary.timingAccuracyPercent,
-    pitchCounts: {
+    pitchCounts: Object.freeze({
       perfect: summary.perfectCount,
       ok: summary.okCount,
       bad: summary.badCount,
       miss: summary.missCount,
-    },
-    timingCounts: {
+    }),
+    timingCounts: Object.freeze({
       onTime: summary.timingOnTimeCount,
       early: summary.timingEarlyCount,
       late: summary.timingLateCount,
       bad: summary.timingBadCount,
       miss: summary.timingMissCount,
-    },
-    effectCounts: {
+    }),
+    effectCounts: Object.freeze({
       gliss: summary.glissBonusCount,
       vib: summary.vibBonusCount,
       trem: summary.tremBonusCount,
-    },
+    }),
     effectBonusScore: summary.effectBonusScore,
-    graph: checked,
-  };
+    graph: Object.freeze(checked),
+  });
 }

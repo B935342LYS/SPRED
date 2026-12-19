@@ -41,6 +41,16 @@ const result = buildPracticeResult(start, summary, { kind: "data", data: graph }
 assert.equal(result.graph.kind, "data");
 if (result.graph.kind === "data") assert.strictEqual(result.graph.data, graph);
 assert.equal(result.title, "Song A"); assert.equal(result.artist, "Artist A");
+// 저장 대기 중 소비자가 점수·집계·그래프 상태를 바꾸지 못한다. 복제 후에도 표시값은 같다.
+assert.equal(Reflect.set(result, "totalScore", 999), false);
+assert.equal(Reflect.set(result.pitchCounts, "perfect", 999), false);
+assert.equal(Reflect.set(result.timingCounts, "onTime", 999), false);
+assert.equal(Reflect.set(result.effectCounts, "gliss", 999), false);
+assert.equal(Reflect.set(result.graph, "kind", "error"), false);
+assert.equal(Reflect.set(result.activeTrackIds, "0", "extra"), false);
+assert.equal(Reflect.set(result.effectiveTrackDifficulty, "basic", 999), false);
+assert.deepEqual(structuredClone(result), result);
+assert.equal(result.totalScore, 100);
 summary.perfectCount = 0;
 assert.equal(result.pitchCounts.perfect, 2);
 assert.deepEqual(graph, graphBefore);

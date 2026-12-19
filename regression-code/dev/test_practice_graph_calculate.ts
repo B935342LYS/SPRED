@@ -122,6 +122,19 @@ for (const group of ["rows", "features", "pitch", "timing"] as const) for (const
   assert.equal(getPracticeGraphByteLength(changed), getPracticeGraphByteLength(measured));
 }
 assert.equal(isPracticeGraphData(new Proxy({}, { get() { throw new Error("broken"); } })), false);
+// 저장 DTO 바깥에 배열·런타임 참조가 붙으면 논리 용량과 실제 복제 대상이 달라지므로 거부한다.
+for (const extra of [null, new Uint8Array(1024), { pending: true }]) {
+  assert.equal(isPracticeGraphData({ ...measured, extra }), false);
+  assert.equal(isPracticeGraphData({ ...measured, scatter: { ...measured.scatter, extra } }), false);
+}
+const hiddenField = structuredClone(measured);
+Object.defineProperty(hiddenField, "hidden", { value: 1 });
+assert.equal(isPracticeGraphData(hiddenField), false);
+const symbolField = { ...measured, [Symbol("runtime")]: true };
+assert.equal(isPracticeGraphData(symbolField), false);
+const missingField = { ...measured };
+Reflect.deleteProperty(missingField, "displayCompressed");
+assert.equal(isPracticeGraphData(missingField), false);
 const pair = createPracticeGraphDisplayCollector(0, 100, true);
 pair.addPoint({ series: "timing", atMs: 0, rawAccuracy: 0, shortMean: null, breakBefore: false });
 pair.addPoint({ series: "pitch", atMs: 0, rawAccuracy: 0, shortMean: null, breakBefore: false });

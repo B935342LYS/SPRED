@@ -24,6 +24,19 @@ const SCATTER_ARRAYS = {
   atMs: Float64Array,
   error: Float64Array,
 } as const;
+const GRAPH_FIELDS = [
+  "graphFormatVersion",
+  "rangeStartMs",
+  "rangeEndMs",
+  "timingEnabled",
+  "displayCompressed",
+  "featuresCompressed",
+  "judgeMode",
+  "displayEndMs",
+  "rows",
+  "features",
+  "scatter",
+] as const satisfies readonly (keyof PracticeGraphData)[];
 
 /**
  * 객체인지 확인한다.
@@ -126,6 +139,8 @@ export function isPracticeGraphData(value: unknown): value is PracticeGraphData 
 function validate(value: unknown): boolean {
   if (
     !object(value) ||
+    // 저장 시 함께 복제될 수 있는 미정의 자료를 용량 집계 밖에 남기지 않는다.
+    !exactKeys(value, GRAPH_FIELDS) ||
     value.graphFormatVersion !== 4 ||
     "axisKind" in value ||
     !finite(value.rangeStartMs) ||
