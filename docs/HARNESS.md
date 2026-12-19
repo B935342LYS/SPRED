@@ -346,6 +346,7 @@ Extensions:
 - `docs/3.17-practice-accuracy-graph-spec.md` — Practice 채점 개편, 결과 그래프, 기록 저장 설계
 - `docs/3.17.3-practice-line-graph-revision-spec.md` — 현행 포맷 3·고정 선형 Trend·화면용 대표점 축소 명세. 로컬 구현 완료.
 - `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation 전환과 부호 오차 수집·저장·병목 검토. 확정 정책과 미결 세부값을 구분한 구현 전 명세.
+- `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리의 단계 0~6 계획. 미착수.
 - `docs/3.3-third-extension-candidate-spec.md`
 
 Appendix:
@@ -354,6 +355,7 @@ Appendix:
 ## 6. Document Status
 
 `feature-draft`
+- `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 기준선·경로 정리·공통 기록·종료 계산·Canvas·성능·정리 단계, 제품 미적용.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 추가의 확정 정책 및 구현 전 검토. 기준 축 범위·부호·Trem/Easy·화면 전환·경계선을 확정했다. 내부 여백 수치·표본 상한·초과 정책 등은 미결이며 제품 미적용.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
@@ -449,6 +451,21 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-19 Practice 그래프 — 공통 아키텍처·단계별 계획 확정
+
+- 다음 작업은 [3.17.5](3.17.5-practice-graph-architecture-plan.md) 단계 0이다. 기존 로컬 작업본의 결과/성능 기준선과 공통 기록 계약을 확보한 뒤 단계 1 경로 정리를 진행한다. 단계 0~6은 모두 미착수다.
+- 사용자는 변경 범위보다 성능·단순화·재사용을 우선했다. 연주 중 공통 숫자·상태 기록 → 종료 후 Trend 평균/특이점·산점도 실측 선별 → 선택 결과의 공통 Canvas 표시를 채택했다. 이전 Trend 스트리밍/SVG 유지 + 산점도 별도 수집안은 대체한다.
+- `game/graph/data`, `calculate`, `render`와 graph 최상위 세션/공유 타입으로 구분한다. 파일 이동과 알고리즘 변경을 분리하고 기존 판정·Trend 의미·조회·구포맷 해독은 보존한다. 산점도 점 조회는 없다.
+- 3.17.4의 점당 12bytes 추산은 최종 산점도 배열 후보이며 새 공통 기록 전체 예산이 아니다. 원시 계산 정밀도와 무효/경계 상태 보관 비용을 별도 산정한다. 전체 보관 시험 후 지연·메모리·종료 대기를 비교하며 자료 손실 정책은 미확정이다.
+- 3.17.4 및 3.17.2/3.17.3의 재개 안내를 갱신했다. 문서만 변경했고 제품 이동·구현·성능 측정·테스트 재실행·커밋·배포는 하지 않았다.
+
+### 2026-12-19 Practice 산점도 — 개별 조회 제외·최적화 경계 검토
+
+- 사용자 결정으로 산점도 점별 호버·터치 선택·키보드 조회를 제외한다. 기존 Trend 조회와 드롭다운 조작은 유지한다. 범위 초과 표식은 유지하되 개별 원값 조회는 제공하지 않는다.
+- 이후 최적화를 국소화할 수 있으면 전체 표본 보관 시험을 진행하는 방향을 사용자가 허용했다. [3.17.4 7.4절](3.17.4-practice-deviation-scatter-spec.md)에 입력 정규화 후 별도 숫자 수집기, TypedArray 청크, 종료 DTO 변환, 정적 Canvas, 자원 수명·계측 경계를 정리했다.
+- 장시간 상한·자료 손실 정책은 미확정이다. 제한 보관은 수집기에 격리하되 축소 의미·DTO·검증도 함께 바뀐다. 이미지 단독 저장이나 Worker 전환을 간단한 리팩토링으로 보장하지 않는다. 실제 메모리·판정 지연은 측정 전이다.
+- 코드 읽기와 문서 갱신만 수행했다. 제품 구현·테스트 재실행·커밋·배포는 하지 않았다. 다음은 위 경계에 따른 시험 구현 계획 구체화다.
 
 ### 2026-12-19 Practice 산점도 — 표시 정책 확정·구현 계획 대기
 
