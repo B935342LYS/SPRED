@@ -354,7 +354,7 @@ Appendix:
 ## 6. Document Status
 
 `feature-draft`
-- `3.17.4-practice-deviation-scatter-spec.md` — 산점도 추가의 확정 정책 및 구현 전 검토. 구체 축 범위·표본 상한·초과 정책 등은 미결이며 제품 미적용.
+- `3.17.4-practice-deviation-scatter-spec.md` — 산점도 추가의 확정 정책 및 구현 전 검토. 기준 축 범위·부호·Trem/Easy·화면 전환·경계선을 확정했다. 내부 여백 수치·표본 상한·초과 정책 등은 미결이며 제품 미적용.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
 `active`
@@ -449,6 +449,14 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-19 Practice 산점도 — 표시 정책 확정·구현 계획 대기
+
+- [3.17.4](3.17.4-practice-deviation-scatter-spec.md) 1·3·4·7절에 최신 사용자 결정을 반영했다. 기본 Trend, 음정 녹색/타이밍 보라색 점, 모드 공통 기준 범위 ±200cent/±250ms, 음정 `[-600, 600)`, Trem 합성 타이밍 제외를 확정했다. 기존 채점·Trend의 Trem 100 처리는 유지한다.
+- Easy도 Timing Deviation을 선택할 수 있으며 기존 그래프 영역에 사유를 표시한다. X축은 연습 시작부터 세 그래프의 마지막 유효 관측까지 통일하고 Trend의 Trem 합성 시각도 포함한다.
+- 판정 색상 가로선과 수치만의 축 라벨을 사용한다. 최외곽 경계와 테두리 사이 여백은 동일한 고정 그래프 높이 안에서 확보한다. 전환 시 결과창 높이를 유지하며 필요하면 세 그래프의 공통 높이를 함께 늘린다. 10%·±220cent/±275ms는 확정값이 아니다.
+- 다음은 3.17.4 7.2절: 전체 표본 보관 여부·장시간 상한/초과 정책, Canvas/DTO 구현안, 빈 자료·조회 규칙을 구체화한다. 표본 상한과 reservoir sampling은 아직 채택하지 않았다. 아래 수집률·용량 추산은 계속 참고한다.
+- 문서만 갱신했다. 산점도·부호 전달·Canvas·IndexedDB 구현, 테스트 재실행, 커밋·배포는 하지 않았다. 기존 미커밋 제품 작업을 보존한다.
 
 ### 2026-12-19 대화 종료 인계 — 산점도 용량·수집 주기 확인
 
