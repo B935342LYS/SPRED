@@ -460,17 +460,18 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
-### 2026-12-20 Gliss mid 도착음 재발음 면제
+### 2026-12-20 Gliss mid 도착음 재발음 면제·배포 완료
 
 - 사용자 영상과 `millsage - Odd_Dice.json`의 Optional F#5(열 2860, 약 3:39.95~3:44.19)에서 연결된 mid가 Attack을 요구하여 Perfect 입력도 집계되지 않는 현상을 재현했다. 앞 Gliss가 실제로 같은 트랙·ID·첫 셀/slot에 도착하는 mid만 재발음을 면제한다. 기존 end·일반음·Gliss 보너스·parser/analyzer는 유지한다.
 - `game_judge.ts`와 기존 판정 정합성 검사에 적용했다. 연결된 mid sustain·끝에서 다른 Gliss 시작·고립 mid·다른 ID/트랙·sustain 내부 mid·다음 일반음의 Easy/Standard/Pro 회귀를 추가했다. 수정 전 연결 사례 실패, 수정 후 통과를 확인했다.
 - Node 24.22.3의 test:game·8개 그래프 기준선·build(TypeScript/라이선스/피아노 자산 포함) 및 Chrome 그래프 브라우저 회귀 통과. 첨부 악보는 로컬에서만 읽었고 저장소에 복사하지 않았다. 실제 악보의 220.1/221/222/223초 합성 F#5·onset 없음 입력에서 Standard/Pro 모두 Perfect 4회·콤보 4·원점수 28을 확인했다. 실제 마이크 재실연은 사용자 확인 대상이다.
-- 영구 기록 공개 전 수정으로 judgeVersion 1을 유지한다. 앞선 늦은 롱노트 release/Miss 문제와 Practice 기록 저장 작업은 보류 상태 그대로다. 사용자 요청으로 아래 Pitch 문구 변경과 함께 테스트 사이트 배포를 진행한다.
+- 영구 기록 공개 전 수정으로 judgeVersion 1을 유지한다. 앞선 늦은 롱노트 release/Miss 문제와 Practice 기록 저장 작업은 보류 상태 그대로다.
+- 제품 소스 `846c039`, 배포 `2f3fccd`. 사용자 요청으로 아래 Pitch 문구 변경과 함께 [테스트 사이트](https://b935342lys.github.io/spredtest/)에 배포했다. [Pages 실행 50563397162](https://github.com/B935342LYS/spredtest/actions/runs/50563397162) 성공. 배포 사본 test:game·8개 그래프 기준선·build 통과 및 변경 파일 3개 원본 일치 확인. 공개 페이지 HTTP 200·Chrome pageerror 0, 공개 JS의 mid 연결 검사와 Pitch 표기를 확인했다. 검사 서버는 종료했다.
 
 ### 2026-12-20 Practice 연주 중 음정 정확도 표기 정리
 
 - 연주 중 패널의 `Accuracy`를 `Pitch`로 변경해 `Pitch` / `Timing`으로 표시한다. 결과창의 `Pitch Accuracy` / `Timing Accuracy`와 계산 로직은 유지한다.
-- 원본 build(TypeScript 포함) 통과. 이번 문구 변경은 아직 커밋·배포하지 않았으며 아래 배포 완료 기록과 구분한다.
+- 원본 build(TypeScript 포함) 통과. 당시 미커밋·미배포 상태였으며 이후 위 Gliss mid 수정 배포에 포함했다.
 
 ### 2026-12-20 Practice 채점 및 결과 분석 개편 배포 완료
 
