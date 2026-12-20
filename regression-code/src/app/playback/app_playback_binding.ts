@@ -107,6 +107,8 @@ export function bindPlaybackControls(
   let practiceGraph: PracticeGraphSession | null = null;
   let graphFailed = false;
   let practiceStart: PracticeStartConditions | null = null;
+  let practiceStartSeconds: number | null = null;
+  let practicePlaybackStarted = false;
   const inputHistory = createGameInputHistory();
   let consumedTimingOnsetIds = new Set<number>();
   let judgedTimingEventIds = new Set<string>();
@@ -118,6 +120,7 @@ export function bindPlaybackControls(
   let countdownAudioContext: AudioContext | null = null;
   let syncPauseGeneration = 0;
   let countdownGeneration = 0;
+  let playbackRequestGeneration = 0;
 
   /**
    * practice timing 판정용 runtime 상태를 새 세션 기준으로 비운다.
@@ -129,6 +132,8 @@ export function bindPlaybackControls(
     practiceGraph = null;
     graphFailed = false;
     practiceStart = null;
+    practiceStartSeconds = null;
+    practicePlaybackStarted = false;
     session.gameHitEffect.clear();
     inputHistory.reset();
     consumedTimingOnsetIds = new Set<number>();
@@ -485,7 +490,8 @@ export function bindPlaybackControls(
    * - 반환값 : finished 처리를 수행했으면 true
    */
   const finishPracticePlayback = (state: AppState): boolean => {
-    if (state.gameMode.kind !== "playing" || session.getState().gameMode.kind !== "playing" || !practiceStart) {
+    if (state.gameMode.kind !== "playing" || session.getState().gameMode.kind !== "playing" ||
+        !practiceStart || !practicePlaybackStarted) {
       return false;
     }
 
@@ -519,6 +525,8 @@ export function bindPlaybackControls(
     const result = buildPracticeResult(practiceStart, nextState.gameMode.summary,
       graphFailed ? { kind: "error" } : graph ? { kind: "data", data: graph } : { kind: "missing" });
     practiceStart = null;
+    practiceStartSeconds = null;
+    practicePlaybackStarted = false;
     openPracticeResultDialog(dom, result);
 
     return true;
@@ -772,6 +780,12 @@ export function bindPlaybackControls(
 
     lastGameScoringSeconds = null;
     resetPracticeTimingState();
+    // 최초 위치는 controller의 schedule 기준으로 보정하고 그래프와 재생 요청에 공유한다.
+    // 이전 일반 재생의 paused 위치가 새 Practice의 시작 위치를 덮어쓰지 않게 한다.
+    const practiceRange = createPracticeRangeStateFromApp(currentState, runtime);
+    practiceStartSeconds = runtime.controller.normalizeStartSeconds(
+      practiceRange.enabled ? practiceRange.startSeconds : Number(dom.seekInput.value),
+    );
     // 그래프 초기화 실패와 독립적으로 시작 조건을 보관한다. Pause/Resume에서는 재생성하지 않는다.
     practiceStart = createPracticeStartConditions({ title: currentState.document.score.musicData.musicTitle,
       artist: currentState.document.score.musicData.musicArtist, mode: currentState.practiceJudgeMode,
@@ -780,8 +794,7 @@ export function bindPlaybackControls(
     // 연습 시작 당시의 활성 이벤트와 실제 재생 범위로 그래프 수명을 고정한다.
     try {
       const mapper = runtime.timeMapper;
-      const practiceRange = createPracticeRangeStateFromApp(currentState, runtime);
-      const startMs = (practiceRange.enabled ? practiceRange.startSeconds : Math.max(0, Number(dom.seekInput.value))) * 1000;
+      const startMs = practiceStartSeconds * 1000;
       const endMs = (practiceRange.enabled ? practiceRange.endSeconds : mapper.getDurationSeconds()) * 1000;
       if (endMs > startMs) {
         practiceGraph = createPracticeGraphSession(buildPracticeGraphTimeline(currentState.analysis,
@@ -1013,14 +1026,17 @@ export function bindPlaybackControls(
       }
 
       const loopState = measurePerf("playbackToggle.createLoopState", () =>
-        state.gameMode.kind === "playing"
+        state.gameMode.kind === "playing" || state.gameMode.kind === "paused"
           ? { enabled: false as const }
           : createPlaybackLoopStateFromApp(state, playbackRuntime)
       );
       const practiceRange = state.gameMode.kind === "playing"
         ? createPracticeRangeStateFromApp(state, playbackRuntime)
         : { enabled: false as const };
-      const playStartSeconds = playbackState.kind === "paused"
+      const playStartSeconds = (state.gameMode.kind === "playing" || state.gameMode.kind === "paused") && !practicePlaybackStarted &&
+          practiceStartSeconds !== null
+        ? practiceStartSeconds
+        : playbackState.kind === "paused"
         ? measurePerf("playbackToggle.getPausedCurrentSeconds", () =>
             playbackRuntime.controller.getCurrentScoreSeconds()
           )
@@ -1040,23 +1056,44 @@ export function bindPlaybackControls(
       }
 
       const playGeneration = syncPauseGeneration;
+      const playbackRequest = ++playbackRequestGeneration;
+      // 시작 조건 객체는 새 카운트다운에서만 교체된다. 이전 실행의 늦은 응답을 구분한다.
+      const practiceRequest = practiceStart;
+      const firstPracticeStart = practiceRequest !== null && !practicePlaybackStarted;
+      const countdownRequest = countdownGeneration;
       const playRequest = measurePerfAsync("playbackToggle.controllerPlayFromSeconds", () =>
         playbackRuntime.controller.playFromSeconds(playStartSeconds, loopState)
       );
 
       playRequest
         .then(() => {
+          if (playbackRequest !== playbackRequestGeneration) return;
           // 비동기 오디오 준비 중 Sync를 열었다 닫아도 이전 play 요청이 뒤늦게 재생되지 않게 한다.
           if (session.getPlaybackRuntime() !== playbackRuntime) {
             playbackRuntime.controller.stop();
             return;
           }
+          if (practiceRequest !== null && (practiceRequest !== practiceStart ||
+              countdownRequest !== countdownGeneration)) return;
           if (playGeneration !== syncPauseGeneration || dom.practiceSyncDialog.open ||
               session.getState().outputSyncError !== undefined) {
             pausePlaybackForSync();
             return;
           }
-          if (!playbackRuntime.controller.isPlaying()) return;
+          const actualPlayback = playbackRuntime.controller.getState();
+          if (actualPlayback.kind !== "playing") {
+            // 취소된 play 요청도 resolve될 수 있다. 시작 실패를 playing 상태로 남기지 않는다.
+            if (firstPracticeStart) restoreUnstartedPractice();
+            return;
+          }
+          if (firstPracticeStart) {
+            if (session.getState().gameMode.kind !== "playing") return;
+            if (actualPlayback.scoreStartedAt !== practiceStartSeconds) {
+              playbackRuntime.controller.stop();
+              throw new Error("Practice playback start position did not match the prepared position.");
+            }
+            practicePlaybackStarted = true;
+          }
           const thenPerfSession = beginPerfSession("playback.toggle.afterPlay");
 
           try {
@@ -1088,13 +1125,16 @@ export function bindPlaybackControls(
           }
         })
         .catch((error: unknown) => {
-        const currentState = session.getState();
         // 이전 runtime 또는 Sync 진입 이전의 요청은 현재 화면에 오류를 표시하지 않는다.
-        if (session.getPlaybackRuntime() !== playbackRuntime || playGeneration !== syncPauseGeneration) return;
+        if (playbackRequest !== playbackRequestGeneration ||
+            session.getPlaybackRuntime() !== playbackRuntime || playGeneration !== syncPauseGeneration ||
+            (practiceRequest !== null && (practiceRequest !== practiceStart ||
+              countdownRequest !== countdownGeneration))) return;
+        if (firstPracticeStart) restoreUnstartedPractice();
         const message = error instanceof Error ? error.message : "Unknown playback error.";
 
         session.setState({
-          ...currentState,
+          ...session.getState(),
           statusMessage: {
             level: "error",
             text: message,
@@ -1106,6 +1146,20 @@ export function bindPlaybackControls(
     } finally {
       endPerfSession(perfSession);
     }
+  };
+
+  /**
+   * 실제 시작 전 실패한 Practice를 다시 카운트다운할 수 있는 상태로 돌린다.
+   * - 인수 : 없음
+   * - 반환값 : 없음
+   */
+  const restoreUnstartedPractice = (): void => {
+    const state = session.getState();
+    if (practicePlaybackStarted || state.gameMode.kind !== "playing") return;
+    resetPracticeTimingState();
+    session.setState({ ...state, gameMode: { ...state.gameMode, kind: "ready" } });
+    syncUiControls(dom, session.getState());
+    syncPlaybackUi(dom, session.getState(), session.getPlaybackRuntime());
   };
 
   document.addEventListener("keydown", (event) => {

@@ -464,6 +464,24 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-21 Practice 저장 구현 착수 — 1A 완료
+
+- 갱신된 [3.20.a](3.20.a-suggest-practice-record-storage-spec.md)를 재검토하고 [3.20](3.20-practice-record-storage-spec.md) 4/5/11/13/15절에 시작 위치·실제 성공, 결과/최종 레코드 검증 분리, 승인 후 해시 대기 요청의 종료/철회 처리 기준을 반영했다. 초기 수정안의 과거 절 참조는 갱신 전 이력임을 표시했다.
+- 구현 순서는 3.20 §13.6의 1A 시작 확정 → 1B 실행 메타데이터 → 2 식별/검증/정책 → 3 DB/서비스 → 4 UI → 5 실측/한도/매뉴얼이다. 다음 작업은 1B이며 아직 저장 기능 전체가 구현된 것은 아니다.
+- 1A 코드 완료: controller의 시작 위치 정규화를 공유하고 최초 scoreStartedAt/실행/요청 세대로 실제 시작을 확인한다. 취소·실패 복귀, 이전 paused 위치와 새 구간 시작 분리, 구간 연습 재개 시 audio loop off를 적용했다.
+- `typecheck`, `test:audio`, `test:game`, 그래프 baseline 8개, 신규 `test:practice-start-browser`, 기존 `test:practice-graph-browser`, `build` 통과(Node 24.22.3/Chrome). 브라우저 검사는 실제 binding/controller와 통제된 오디오 준비를 사용했으며 실마이크 청감·Firefox/Safari는 미검증이다.
+- 기존 미커밋 문서 변경과 사용자 3.20.a를 보존했다. DB 생성·실제 기록 저장·배포는 하지 않았다.
+
+### 2026-12-21 Practice 저장 오류 처리 단순화·악보별 저장 의사 확인
+
+- 현행 기준 [3.20](3.20-practice-record-storage-spec.md)에 [3.20.a 수정안](3.20.a-suggest-practice-record-storage-spec.md)과 후속 보완을 반영했다. 요약·필수 상세 집계·그래프 단위로 오류를 처리한다. 아래 2026-12-20 이력의 필드별 복원·부분 표시 타입·총점 손상 우선 교체·최하단 표시는 폐기된 정책이다.
+- 손상 요약은 정상 목록·순위에서 제외하고 All records 원본 순회에서 발견해 사용자 확인 후 정리한다. 상세만 오류이면 유효 요약·순위를 보존하고, 그래프만 오류이면 기존 PracticeResult의 graph error를 사용한다. 기존 결과 계약과 game/records·infra 위치는 유지한다.
+- 미지원/형식 판별 불가는 초기 버전에서 원본 보존·건수 안내만 하며 정리 대상에서 제외한다. 같은 runId의 손상은 정리 필요, 미지원은 확인 불가로 분리한다. 정리 재확인은 실제 주키 존재·지원 형식 손상 여부만 확인하고 객체 전체 비교는 하지 않는다.
+- 유효 요약 Top 10과 실제 records.count()를 구분하고 물리적 첫 10행 제한을 없애는 처리는 3.20.a §4를 계승한 구현 기본안이다. 정리 대기 손상 행을 자동 교체하지 않으며 일반 묶음 삭제에 포함하지 않는다.
+- 사용자 선택 확정: 모든 악보에서 첫 저장 가능 결과에 저장 여부를 한 번 묻고, 같은 악보에서는 선택을 유지한다. 악보 교체·내용 변경·새로고침 시 해제한다. 빈 악보/무판정은 확인과 저장에서 제외한다. 승인 전 DB 쓰기는 없으며 모드 종료 후에도 같은 악보의 선택은 유지하되 미저장 결과는 폐기한다(3.20 §5.3).
+- 제품 구현·실행 테스트·DB 작업·배포는 하지 않았다. 다음은 3.20 §13의 모듈 연결·§15의 잔여 사항을 기준으로 구현을 준비하는 것이다. 3.20.a §6의 추가 최적화 제안은 §15.4에 미확정으로 보존했다.
+- 문서 검증: 3.20의 로컬 링크와 HARNESS의 3.20 관련 링크 30개·절 앵커 10개 확인, 철회 지침 잔존 검색 및 git diff --check 통과. 3.20.a 원문과 3.17~3.19.a 이력은 수정하지 않았다.
+
 ### 2026-12-20 Practice 저장 모듈 위치 확정
 
 - 사용자 결정: infra를 제외한 신규 저장 모듈과 부분 열람용 타입은 `src/app/game/records/`에 둔다. DB 어댑터는 `src/infra/practice_record_db.ts`에 둔다. 기존 result/playback/game binding은 이동하지 않는다.
@@ -471,7 +489,7 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ### 2026-12-20 Practice 저장 아키텍처 검토안
 
-- [3.20 §8.3](3.20-practice-record-storage-spec.md#83-순위-판정-불가-기록의-우선-교체--확정)의 총점 손상 우선 교체 권장안을 사용자 채택으로 확정했다.
+- 당시 총점 손상 우선 교체 권장안을 사용자 채택으로 확정했다. 이 정책은 2026-12-21 폐기됐으며 현행은 [3.20 §8.3](3.20-practice-record-storage-spec.md#83-손상-요약의-순위-제외와-확인-정리)의 손상 요약 확인 정리를 따른다.
 - 같은 문서 13.1–13.5에 실제 main/playback/game/result 연결부를 대조한 모듈·호출 흐름 검토안을 추가했다. app의 types/identity/codec/policy/service/UI와 infra의 DB 어댑터를 구분하며, 트랜잭션 내부의 동기 정책 콜백으로 원자적 교체를 유지한다.
 - 기존 PracticeResult와 결과 생성 경로는 유지한다. 부분 손상은 별도 표시 계약으로 처리하고, 실행/실패 참조는 서비스가 소유하며 AppState에 상세 그래프·DB 연결을 넣지 않는다.
 - 아키텍처는 구현 전 검토안이다. 제품 코드·DB·배포는 변경하지 않았다. 다음은 모듈 구상 확정과 단계 1 실행 메타데이터 연결이다.

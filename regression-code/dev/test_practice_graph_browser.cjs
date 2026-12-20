@@ -47,8 +47,9 @@ async function main() {
       const response = await route.fetch();
       let text = await response.text();
       assert.match(text, /togglePlayback\(\);\s*};\s*const updateMasterVolumeFromInput/);
-      text = text.replace(/togglePlayback\(\);\s*};\s*const updateMasterVolumeFromInput/, '}; const updateMasterVolumeFromInput');
-      text = text.replace('await wait(1000)', 'await wait(0)');
+      // 이 suite는 오디오를 생략하고 확정 시작 이후의 그래프 경로만 검사한다.
+      text = text.replace(/togglePlayback\(\);\s*};\s*const updateMasterVolumeFromInput/, 'practicePlaybackStarted = true; }; const updateMasterVolumeFromInput');
+      text = text.replace(/await wait\((?:1000|1e3)\)/, 'await wait(0)');
       assert.match(text, /openPracticeResultDialog\(dom, result\);/);
       text = text.replace('openPracticeResultDialog(dom, result);',
         'window.__graphResult = graph; window.__practiceResult = result; openPracticeResultDialog(dom, result);');

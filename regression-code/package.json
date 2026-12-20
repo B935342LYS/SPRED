@@ -35,6 +35,7 @@
     "test:audio": "tsx ./dev/test_audio.ts",
     "test:game": "tsx ./dev/test_game.ts",
     "test:practice-graph-browser": "node dev/test_practice_graph_browser.cjs",
+    "test:practice-start-browser": "node dev/test_practice_start_browser.cjs",
     "test:practice-graph-baseline": "tsx dev/practice-graph-baseline/run.ts",
     "bench:practice-graph": "tsx dev/practice-graph-baseline/run.ts --measure",
     "bench:practice-graph-browser": "node dev/practice-graph-baseline/browser.cjs",
