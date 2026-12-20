@@ -349,7 +349,7 @@ Extensions:
 - `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~6 완료.
 - `docs/3.18-practice-pre-storage-refactoring.md` — 저장 전 구조 개선 적용 완료: Trend 세 배열, 검증/용량, 독립 결과, 모드 배율. 저장은 후속.
 - `docs/3.19-practice-storage-implementation-preparation.md` — 결과 불변성/그래프 검증 보강, 완주·그래프 오류·재시도 정책, 구현 순서·용량/조회 측정 계획. DB 미구현.
-- `docs/3.19.a-practice-storage-suggest.md` — 2026-12-20 검토 후 확정한 저장·열람 구현 지침. Easy 타이밍·트랙 순서 보완, 작성 구조 기반 식별, 버전별 Top 10. 구현 전.
+- `docs/3.19.a-practice-storage-suggest.md` — 저장·열람 구현 지침. 2절 Easy 타이밍·트랙 순서·조기 Attack 정합성 구현 완료(9절). 작성 구조 식별·버전별 Top 10 저장은 후속.
 - `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
 - `docs/3.17.6-practice-graph-record-contract.md` — 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선·측정. 제품 적용 완료, 3.18의 최신 배열 계약을 함께 따른다.
 - `docs/3.3-third-extension-candidate-spec.md`
@@ -364,7 +364,7 @@ Appendix:
 - `3.17.6-practice-graph-record-contract.md` — 확정 구현 계약·검증 기록. 공통 수집기/포맷 4 제품 적용 완료. 단계 0 당시 상태와 후속 완료 기록을 구분한다.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 정책·협의 이력. 제품 적용 완료이며 현행 표본 전체 보관과 화면 구현은 3.17.5·3.18을 따른다.
 - `3.19-practice-storage-implementation-preparation.md` — 저장 구현 준비 및 확정 정책. 결과/검증 보강 완료, 저장 기능과 한도 실측은 후속.
-- `3.19.a-practice-storage-suggest.md` — 검토·사용자 결정 반영 완료. 후속 구현 지침이며 구현 완료 명세가 아니다.
+- `3.19.a-practice-storage-suggest.md` — 2절 판정 정합성 구현/검증 완료, 저장은 미구현. 9절이 최신 인계 지점이다.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
 `active`
@@ -459,6 +459,16 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-20 Practice 판정 정합성 구현 완료 — 저장 연결 전
+
+- 실연·비교 검토 후 Trend 민감도 보완: 두 계열 모두 곡선 환산을 사용하며 반감 기준은 음정 80cent·타이밍 100ms다. 음정의 임시 600cent 선형 환산을 대체하고 타이밍 환산·평균 창·실제 채점·산점도는 유지한다. 수치 계약은 [3.17.3](3.17.3-practice-line-graph-revision-spec.md) 2절을 따른다.
+
+- [3.19.a 9절](3.19.a-practice-storage-suggest.md#9-2절-판정-정합성-구현-완료--2026-12-20)에 변경·검증·후속 범위를 기록했다. Easy의 합성 timing onset/event ID와 타이밍 집계를 제거하고 Trem 음정 완화·점수·콤보·Standard/Pro 합성 OnTime은 보존했다.
+- 후보 수집과 완전 동률은 TRACK_IDS 순서이며 같은 트랙 내부 순서는 유지한다. 먼저 최소 음정 오차/실제 구간/트랙으로 기준 후보를 고정하고, 비-Attack 실제 발음 후보에만 기존 조기 Attack 예외를 적용해 비교 방향과 세 후보 이상 순회 문제를 해소했다.
+- Basic/Optional 역할 교환·원본 트랙 6개 순열·세 후보 전체 순열·onset 유무/소비/Miss 경계·음정 오차·일반음/Trem 2·3·4/3연타를 검사했다. test:game·8개 기준선·typecheck·build·Chrome test:practice-graph-browser 통과. expected.json은 보존하고 mixed-easy의 OnTime 16→0/내부 정확도 100→0만 승인 차이로 비교한다.
+- Gliss Analyzer·효과 보너스 산식은 변경하지 않았다. 영구 저장 전 정합성 수정으로 judgeVersion 1 유지. 실제 마이크·저사양 성능 재측정은 하지 않았고 검사 서버는 종료했다.
+- 다음: 3.19.a 3~5절의 곡 식별·실행 수명/완주 자격·레코드 계약 → IndexedDB/조회·재시도·삭제 → 측정 후 한도 확정. 저장 기능·커밋·배포는 이번에 진행하지 않았다.
 
 ### 2026-12-20 Practice 저장 보완안 검토 완료·명세 확정
 

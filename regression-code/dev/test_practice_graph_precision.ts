@@ -19,12 +19,21 @@ function sample(atMs: number, error = 0): GameScoringSampleResult {
 function points(data: PracticeGraphData, series: "pitch" | "timing") {
   return Array.from(data.rows.atMs).flatMap((at, i) => data.rows.series[i] === (series === "pitch" ? 0 : 1) ? [{ at, value: data.rows.value[i], i }] : []);
 }
-assert.equal(practicePrecision("pitch", 50), 0.5);
+for (const [error, expected] of [[0, 1], [20, 16 / 17], [40, 0.8], [80, 0.5], [160, 0.2], [600, 4 / 229]]) {
+  assert.ok(Math.abs(practicePrecision("pitch", error) - expected) < 1e-12);
+}
+// 같은 상대 오차에서는 부호에 관계없이 두 계열의 환산값이 일치한다.
+for (const ratio of [0, 0.25, 0.5, 1, 2, 4, 5]) {
+  for (const sign of [-1, 1]) {
+    assert.equal(practicePrecision("pitch", ratio * 80), practicePrecision("timing", sign * ratio * 100));
+  }
+}
 assert.equal(practicePrecision("timing", -100), 0.5);
-assert.equal(practicePrecision("pitch", 25), 0.8);
 assert.equal(practicePrecision("timing", 50), 0.8);
 assert.equal(practicePrecision("pitch", 0), 1);
 assert.throws(() => practicePrecision("pitch", NaN));
+assert.throws(() => practicePrecision("pitch", -0.1));
+assert.throws(() => practicePrecision("pitch", 600.1));
 assert.throws(() => practicePrecision("timing", 501));
 
 const timeline = { range: { startMs: 0, endMs: 3000 }, sounding: [{ startMs: 0, endMs: 3000 }], rests: [] };
@@ -37,7 +46,7 @@ bridged.observe(0.3, sample(300, 100));
 const data = bridged.finish();
 assert.equal(isPracticeGraphData(data), true);
 assert.equal(data.graphFormatVersion, 4);
-assert.deepEqual(points(data, "pitch").map(p => p.value), [5667, 5667, 5667]);
+assert.deepEqual(points(data, "pitch").map(p => p.value), [7031, 7031, 7031]);
 assert.ok(data.rows.series.every(series => series === 0 || series === 1));
 assert.equal("axisKind" in data, false);
 assert.ok(points(data, "timing").every(p => p.value === 5000));
@@ -120,7 +129,7 @@ sparse.observe(0, sample(0, 0));
 sparse.observe(5, null);
 sparse.observe(10, sample(10000, 50));
 const sparseData = sparse.finish();
-assert.deepEqual(points(sparseData, "pitch").map(p => p.value), [10000, 5000]);
+assert.deepEqual(points(sparseData, "pitch").map(p => p.value), [10000, 7191]);
 assert.deepEqual(points(sparseData, "pitch").map(p => p.at), [0, 10000]);
 assert.ok(sparseData.rows.series.every(series => series === 0 || series === 1));
 const sparsePoints = points(sparseData, "pitch");

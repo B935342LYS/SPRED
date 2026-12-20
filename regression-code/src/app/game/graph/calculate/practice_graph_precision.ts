@@ -6,6 +6,8 @@ export function practicePrecision(series: PracticeGraphSeries, error: number): n
   if (!Number.isFinite(error) || (series === "pitch" ? error < 0 || error > 600 : Math.abs(error) > 500 + 1e-7)) {
     throw new RangeError("Invalid precision error.");
   }
-  return 1 / (1 + (Math.abs(error) / (series === "pitch" ? 50 : 100)) ** 2);
+  // 두 계열에 같은 곡선을 적용하며 기준 오차에서 지표가 절반이 된다.
+  const halfError = series === "pitch" ? 80 : 100;
+  return 1 / (1 + (Math.abs(error) / halfError) ** 2);
 }
 

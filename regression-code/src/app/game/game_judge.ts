@@ -119,9 +119,11 @@ export function collectGameJudgeTargetsAtSeconds(
   const activeTrackIdSet = new Set(activeTrackIds);
   const targets: GameJudgeTarget[] = [];
 
-  // active track의 현재 NoteEvent와 짧은 전환 보정 구간의 이웃 NoteEvent를 판정 후보로 수집한다.
-  for (const trackResult of analysis.trackResults) {
-    if (!activeTrackIdSet.has(trackResult.trackId)) {
+  // 입력 분석 배열 순서와 무관하게 공용 트랙 순서로 모으고 트랙 내부 event 순서는 유지한다.
+  for (const trackId of TRACK_IDS) {
+    const trackResult = analysis.trackResults.find((result) => result.trackId === trackId);
+
+    if (!activeTrackIdSet.has(trackId) || trackResult === undefined) {
       continue;
     }
 
@@ -210,6 +212,8 @@ export function hasRemainingGameJudgeTarget(
  * - 인수 : targets : 현재 score time에 겹친 판정 후보 목록
  * - 인수 : scoreSeconds : 현재 score time
  * - 인수 : trackDifficulty : track별 점수 가중 난이도
+ * - 인수 : timing : onset 소비·Attack 판정 상태
+ * - 인수 : judgeMode : 적용할 판정 모드
  * - 반환값 : 유효 pitch와 target이 있으면 sample, 아니면 null
  */
 export function judgeGameScoringSample(
@@ -242,7 +246,7 @@ export function judgeGameScoringSample(
     const signedErrorCent = calculateSignedPitchClassErrorCent(inputCent, targetCent);
     const errorCent = Math.abs(signedErrorCent);
 
-    if (isPreferredJudgeTarget(target, errorCent, selectedTarget, selectedErrorCent, scoreSeconds, timing, thresholds)) {
+    if (isPreferredJudgeTarget(target, errorCent, selectedTarget, selectedErrorCent, scoreSeconds)) {
       selectedErrorCent = errorCent;
       selectedSignedErrorCent = signedErrorCent;
       selectedTarget = target;
@@ -253,8 +257,41 @@ export function judgeGameScoringSample(
     return null;
   }
 
+  // 실제 발음 중인 기준 후보를 먼저 고정한다. 조기 Attack을 쌍별 비교에 섞으면 세 후보에서 순환할 수 있다.
+  const activeTarget = selectedTarget;
+  const activeTargetIsActive = isTargetActiveAtSeconds(activeTarget, scoreSeconds);
+  let earlyTarget: GameJudgeTarget | null = null;
+
+  if (activeTargetIsActive && !activeTarget.attackRequired) {
+    for (const target of targets) {
+      const targetCent = target.targetMidi * 100 + target.targetCentOffset;
+      const signedErrorCent = calculateSignedPitchClassErrorCent(inputCent, targetCent);
+      const errorCent = Math.abs(signedErrorCent);
+
+      // 기준 후보와 같은 최소 오차만 조기 Attack 후보로 허용한다.
+      if (
+        errorCent === selectedErrorCent &&
+        shouldPreferEarlyAttackNextTarget(
+          target,
+          activeTarget,
+          isTargetActiveAtSeconds(target, scoreSeconds),
+          activeTargetIsActive,
+          scoreSeconds,
+          timing,
+          thresholds,
+        ) &&
+        isPreferredJudgeTarget(target, errorCent, earlyTarget, selectedErrorCent, scoreSeconds)
+      ) {
+        earlyTarget = target;
+        selectedSignedErrorCent = signedErrorCent;
+      }
+    }
+  }
+
+  selectedTarget = earlyTarget ?? activeTarget;
   const pitchLabel = classifyPitchError(selectedErrorCent, thresholds);
   const isTremRelaxedHit = selectedTarget.tremRelaxed === true && pitchLabel !== "Miss";
+  const hasSyntheticTiming = judgeMode !== "easy" && isTremRelaxedHit;
   const timingMatch = judgeMode === "easy" || timing === undefined || isTremRelaxedHit
     ? createEmptyTimingMatch()
     : judgeTimingForTarget(selectedTarget, timing, thresholds);
@@ -284,8 +321,9 @@ export function judgeGameScoringSample(
     scoreBlockedReason: scoreEligible ? null : "attackRequired",
     scoreContribution,
     timing: timingMatch.result,
-    timingOnsetId: isTremRelaxedHit ? SYNTHETIC_TREM_TIMING_ONSET_ID : timingMatch.onsetId,
-    timingJudgedEventId: isTremRelaxedHit || timingMatch.onsetId !== null ? selectedTarget.eventId : null,
+    // Easy의 Trem 음정 완화는 유지하고 합성 onset을 타이밍 소비 집합으로 넘기지 않는다.
+    timingOnsetId: hasSyntheticTiming ? SYNTHETIC_TREM_TIMING_ONSET_ID : timingMatch.onsetId,
+    timingJudgedEventId: hasSyntheticTiming || timingMatch.onsetId !== null ? selectedTarget.eventId : null,
   };
 }
 
@@ -310,14 +348,12 @@ function createEmptyTimingMatch(): {
 }
 
 /**
- * pitch 오차와 현재 score time 기준으로 더 적합한 note target인지 판단한다.
+ * pitch 오차·실제 발음 구간·공용 트랙 순서로 기준 후보를 비교한다. 같은 트랙의 동률은 기존 순서를 유지한다.
  * - 인수 : candidate : 새로 비교할 target
  * - 인수 : candidateErrorCent : candidate의 pitch class 오차
  * - 인수 : selected : 기존 선택 target
  * - 인수 : selectedErrorCent : 기존 선택 target의 pitch class 오차
  * - 인수 : scoreSeconds : 현재 판정 score time
- * - 인수 : timing : timing/attack 판정 런타임 상태
- * - 인수 : thresholds : 현재 judge mode의 timing 기준
  * - 반환값 : candidate를 새 target으로 선택해야 하면 true
  */
 function isPreferredJudgeTarget(
@@ -326,8 +362,6 @@ function isPreferredJudgeTarget(
   selected: GameJudgeTarget | null,
   selectedErrorCent: number,
   scoreSeconds: number,
-  timing: GameTimingJudgeOptions | undefined,
-  thresholds: (typeof JUDGE_THRESHOLDS)[PracticeJudgeMode],
 ): boolean {
   if (selected === null) {
     return true;
@@ -344,18 +378,12 @@ function isPreferredJudgeTarget(
   const candidateActive = isTargetActiveAtSeconds(candidate, scoreSeconds);
   const selectedActive = isTargetActiveAtSeconds(selected, scoreSeconds);
 
-  if (
-    shouldPreferEarlyAttackNextTarget(candidate, selected, candidateActive, selectedActive, scoreSeconds, timing, thresholds)
-  ) {
-    return true;
-  }
-
   // 동일 pitch에서는 grace로 남은 이전 note보다 실제 현재 구간에 들어온 note를 우선한다.
   if (candidateActive !== selectedActive) {
     return candidateActive;
   }
 
-  return false;
+  return TRACK_IDS.indexOf(candidate.trackId) < TRACK_IDS.indexOf(selected.trackId);
 }
 
 /**
@@ -372,7 +400,7 @@ function isTargetActiveAtSeconds(
 }
 
 /**
- * legato/gliss 도착 target 뒤의 같은 pitch 일반 note를 조금 일찍 친 경우 다음 target을 우선한다.
+ * 고정한 legato/gliss 기준 후보에 대해 다음 일반음의 조기 Attack 예외를 검사한다.
  * - 인수 : candidate : 새로 비교할 target
  * - 인수 : selected : 기존 선택 target
  * - 인수 : candidateActive : candidate가 실제 note 구간 안인지 여부
@@ -540,6 +568,7 @@ export function normalizeGameTrackDifficulty(
  * scoring sample 결과를 누적 summary에 반영한다.
  * - 인수 : summary : 이전까지의 점수 집계
  * - 인수 : sample : 새 scoring sample
+ * - 인수 : judgeMode : Easy는 타이밍 누적을 하지 않음
  * - 반환값 : sample이 반영된 새 점수 집계
  */
 export function applyGameScoringSample(
@@ -555,12 +584,14 @@ export function applyGameScoringSample(
   const okCount = summary.okCount + (sample.label === "Ok" ? 1 : 0);
   const badCount = summary.badCount + (sample.label === "Bad" ? 1 : 0);
   const missCount = summary.missCount + (sample.label === "Miss" ? 1 : 0);
-  const timingOnTimeCount = summary.timingOnTimeCount +
-    (sample.timingOnsetId !== null && sample.timing.kind === "none" ? 1 : 0);
-  const timingEarlyCount = summary.timingEarlyCount + (sample.timing.kind === "early" ? 1 : 0);
-  const timingLateCount = summary.timingLateCount + (sample.timing.kind === "late" ? 1 : 0);
-  const timingBadCount = summary.timingBadCount + (sample.timing.kind === "bad" ? 1 : 0);
-  const timingMissCount = summary.timingMissCount + (sample.timing.kind === "miss" ? 1 : 0);
+  // 생산 경로와 별도로 누적 경계에서도 Easy의 합성/실측 타이밍을 차단한다.
+  const timingEnabled = judgeMode !== "easy";
+  const timingOnTimeCount = timingEnabled ? summary.timingOnTimeCount +
+    (sample.timingOnsetId !== null && sample.timing.kind === "none" ? 1 : 0) : 0;
+  const timingEarlyCount = timingEnabled ? summary.timingEarlyCount + (sample.timing.kind === "early" ? 1 : 0) : 0;
+  const timingLateCount = timingEnabled ? summary.timingLateCount + (sample.timing.kind === "late" ? 1 : 0) : 0;
+  const timingBadCount = timingEnabled ? summary.timingBadCount + (sample.timing.kind === "bad" ? 1 : 0) : 0;
+  const timingMissCount = timingEnabled ? summary.timingMissCount + (sample.timing.kind === "miss" ? 1 : 0) : 0;
   const currentCombo = shouldContinueGameCombo(sample, judgeMode) ? summary.currentCombo + 1 : 0;
   const scoredSampleCount = perfectCount + okCount + badCount + missCount;
   const timingSampleCount = timingOnTimeCount +

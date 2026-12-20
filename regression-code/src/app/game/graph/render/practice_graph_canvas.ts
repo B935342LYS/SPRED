@@ -211,17 +211,6 @@ export function paintPracticeGraph(
       ctx.strokeStyle = "#b45309";
       ctx.lineWidth = 1;
 
-      if (!marker.summary && marker.kind >= 2) {
-        ctx.globalAlpha = .08;
-        ctx.fillRect(
-          x(marker.startMs),
-          GRAPH_TOP,
-          Math.max(1, x(marker.endMs) - x(marker.startMs)),
-          GRAPH_BOTTOM - GRAPH_TOP,
-        );
-        ctx.globalAlpha = 1;
-      }
-
       ctx.beginPath();
       ctx.arc(markerX(marker.atMs), markerY(marker), marker.summary ? 5 : 3.5, 0, Math.PI * 2);
 

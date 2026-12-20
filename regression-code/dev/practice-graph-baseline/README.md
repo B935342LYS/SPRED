@@ -15,7 +15,11 @@ npm run test:practice-graph-baseline
 npm run bench:practice-graph
 ```
 
-검사는 `expected.json`의 전체 DTO/점수와 대조한다. 측정은 `node-latest.json`에 기록하며 원본 `node-baseline.json`은 보존한다. `capture:practice-graph-baseline`은 최초 캡처 전용이며 expected 파일이 있으면 거부한다. 후속 구현을 통과시키기 위해 expected를 다시 생성하지 않는다.
+검사는 `expected.json`의 DTO/점수와 대조하되 아래 승인된 차이를 별도로 검사한다. 측정은 `node-latest.json`에 기록하며 원본 `node-baseline.json`은 보존한다. `capture:practice-graph-baseline`은 최초 캡처 전용이며 expected 파일이 있으면 거부한다. 후속 구현을 통과시키기 위해 expected를 다시 생성하지 않는다.
+
+2026-12-20 실연·비교 후 음정 환산 보완: 임시 600cent 선형 환산을 대체하여 음정 Trend는 반감 기준 80cent의 곡선 환산을 사용한다. 타이밍은 기존 100ms 곡선이다. 원본 기준선은 보존하며 타이밍 행 전체·점수·특이점·메타데이터를 계속 대조한다. 음정 행의 값과 압축 대표 시각은 달라질 수 있으므로 원시 산점도 오차를 각각 환산한 뒤 ±500ms 중심 창에서 평균하여 독립 계산한 값과 비교한다. 비압축 시 모든 시각, 압축 시 실제 관측 여부와 첫/끝 시각도 검사한다. 산점도 원시 값·압축 규칙은 기존 개별 회귀 검사에서 확인한다.
+
+2026-12-20 3.19.a 2절 적용: `mixed-easy`의 합성 OnTime 16→0 및 내부 타이밍 정확도 100→0만 승인된 차이로 검사한다. runner가 원본의 이전 값을 명시적으로 확인하고 메모리에서 이 두 기대값만 바꾼다. 나머지 전체 DTO/점수와 다른 7개 사례는 그대로 비교하며 `expected.json`은 변경하지 않는다. 확정 결과의 Easy 타이밍 정확도 `null`과 타이밍 소비 집합 부재는 `test_game_judge_consistency.ts`에서 별도로 검사한다.
 
 8개 fixture는 빈/단일, Easy/Standard/Pro 혼합, 3분/1시간/2시간 입력이다. 실제 판정기로 합성 frame/target/onset을 처리한 뒤 그래프 관측을 측정한다. 대상 탐색·마이크·실제 경과시간은 포함하지 않는다. 혼합 Standard에는 null 24회, 득점 제외 4회, Trem 합성 16회, 원음정 Miss 19회, noOnset 101회가 포함된다(일부 범주 중첩). 같은 시각 그래프 중복 호출을 점수에 두 번 적용하지 않는다.
 

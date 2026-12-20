@@ -77,7 +77,7 @@ assert.throws(() => cancelled.finish(), /closed/);
 const restarted = createPracticeGraphSession(timeline, "standard");
 restarted.observe(0, { ...sample(0), rawPitchLabel: "Miss", selectedErrorCent: 200, selectedSignedErrorCent: 200 });
 const restartData = restarted.finish();
-assert.equal(restartData.rows.value[0], Math.round(10000 / 17));
+assert.equal(restartData.rows.value[0], 1379);
 
 // 1시간 발음 구간에서도 노트 길이에 따른 정렬 대기는 발생하지 않는다.
 const long = createPracticeGraphSession({ range: { startMs: 0, endMs: 3600000 }, sounding: [{ startMs: 0, endMs: 3600000 }], rests: [] }, "standard");

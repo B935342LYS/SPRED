@@ -2,7 +2,7 @@
 
 import type { GameScoreSummary, PracticeJudgeMode } from "./game_types";
 
-/** 첫 저장용 채점 기준: 기존 판정/보너스와 Easy 0.8, Standard 1, Pro 1.5 배율. */
+/** 첫 저장용 채점 기준: 모드 배율과 저장 전 Easy 타이밍·트랙 동률·조기 Attack 정합성 수정을 포함한다. */
 export const PRACTICE_JUDGE_VERSION = 1;
 export const MODE_MULTIPLIER: Readonly<Record<PracticeJudgeMode, number>> = {
   easy: .8,
