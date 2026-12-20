@@ -464,6 +464,11 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-20 Practice 저장 모듈 위치 확정
+
+- 사용자 결정: infra를 제외한 신규 저장 모듈과 부분 열람용 타입은 `src/app/game/records/`에 둔다. DB 어댑터는 `src/infra/practice_record_db.ts`에 둔다. 기존 result/playback/game binding은 이동하지 않는다.
+- [3.20](3.20-practice-record-storage-spec.md) 2.1/13.2에 반영했다. 제품 구현은 아직 시작하지 않았다.
+
 ### 2026-12-20 Practice 저장 아키텍처 검토안
 
 - [3.20 §8.3](3.20-practice-record-storage-spec.md#83-순위-판정-불가-기록의-우선-교체--확정)의 총점 손상 우선 교체 권장안을 사용자 채택으로 확정했다.
