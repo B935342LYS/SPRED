@@ -209,7 +209,7 @@ Code commentary guide:
 
 Read in this order for implementation work:
 
-Practice 저장 작업은 9절 최상단 → [3.19.a](3.19.a-practice-storage-suggest.md) → [3.19](3.19-practice-storage-implementation-preparation.md)와 [3.17.1](3.17.1-practice-record-storage-design.md) 순서로 재개한다. 선행 판정 수정은 [3.2](3.2-karaoke-game-mode-spec.md)와 [현행 판정 코드](../regression-code/src/app/game/game_judge.ts)를 함께 확인한다. MIDI 후속 검증은 `3.11-midi-import-spec.md` 14.15를 따른다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다.
+Practice 저장 작업은 9절 최상단 → [3.20 통합 명세](3.20-practice-record-storage-spec.md) 순서로 재개한다. 저장 범위의 현행 기준은 3.20이며 확정 정책·구현 기본안·미결 사항(15절)을 구분한다. 3.17 §7·3.17.1·3.19·3.19.a의 저장 내용은 결정/구현 이력으로 보존하고 정책을 중복 갱신하지 않는다. 선행 판정 수정은 [3.2](3.2-karaoke-game-mode-spec.md)와 [현행 판정 코드](../regression-code/src/app/game/game_judge.ts)를 함께 확인한다. MIDI 후속 검증은 `3.11-midi-import-spec.md` 14.15를 따른다. 아래 공통 기준은 저장·parser/analyzer 등 기존 경계의 계약으로 함께 적용한다.
 
 1. `docs/1.8-parser-analyzer-pipeline-spec.md`
 2. `docs/1.9-mvp-analyzer-renderer-ui-spec.md`
@@ -281,6 +281,7 @@ Project overview:
 
 Storage:
 - `docs/1.3-score-json-format.md`
+- `docs/3.20-practice-record-storage-spec.md` — Practice 기록 저장의 단일 검토 기준. IndexedDB·식별·레코드/포맷 4·완주·Top 10·조회/재시도/삭제·측정·미결 사항. ScoreFile 저장과 별개.
 
 Note string / parser:
 - `docs/1.4-note-string-spec.md`
@@ -348,8 +349,9 @@ Extensions:
 - `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation과 부호 오차 정책. 구현 완료 상태는 3.17.5·3.18 및 9절 최신 기록을 따른다.
 - `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~6 완료.
 - `docs/3.18-practice-pre-storage-refactoring.md` — 저장 전 구조 개선 적용 완료: Trend 세 배열, 검증/용량, 독립 결과, 모드 배율. 저장은 후속.
-- `docs/3.19-practice-storage-implementation-preparation.md` — 결과 불변성/그래프 검증 보강, 완주·그래프 오류·재시도 정책, 구현 순서·용량/조회 측정 계획. DB 미구현.
-- `docs/3.19.a-practice-storage-suggest.md` — 저장·열람 구현 지침. 2절 Easy 타이밍·트랙 순서·조기 Attack 정합성 구현 완료(9절). 작성 구조 식별·버전별 Top 10 저장은 후속.
+- `docs/3.20-practice-record-storage-spec.md` — 현행 저장 통합 명세. 관련 기능은 미구현이며 15절 미결 사항을 먼저 검토한다.
+- `docs/3.19-practice-storage-implementation-preparation.md` — 결과 불변성/그래프 검증 보강 및 저장 준비 이력. 저장 정책·순서·측정은 3.20으로 이관.
+- `docs/3.19.a-practice-storage-suggest.md` — 전달문/판정 정합성 구현 기록(2·9절). 저장 지침은 3.20으로 이관.
 - `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
 - `docs/3.17.6-practice-graph-record-contract.md` — 필드/소유권·포맷 4 계약, 고정 DTO·점수 기준선·측정. 제품 적용 완료, 3.18의 최신 배열 계약을 함께 따른다.
 - `docs/3.3-third-extension-candidate-spec.md`
@@ -363,11 +365,10 @@ Appendix:
 - `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0~6 완료. UI 안정화 후 구포맷 지원 제거와 코드 정리까지 완료. 저장 미착수.
 - `3.17.6-practice-graph-record-contract.md` — 확정 구현 계약·검증 기록. 공통 수집기/포맷 4 제품 적용 완료. 단계 0 당시 상태와 후속 완료 기록을 구분한다.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 정책·협의 이력. 제품 적용 완료이며 현행 표본 전체 보관과 화면 구현은 3.17.5·3.18을 따른다.
-- `3.19-practice-storage-implementation-preparation.md` — 저장 구현 준비 및 확정 정책. 결과/검증 보강 완료, 저장 기능과 한도 실측은 후속.
-- `3.19.a-practice-storage-suggest.md` — 2절 판정 정합성 구현/검증 완료, 저장은 미구현. 9절이 최신 인계 지점이다.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
 `active`
+- `3.20-practice-record-storage-spec.md` — 저장 범위의 현행 통합 기준. 확정 정책·구현 기본안·미결 사항을 구분하며 DB 구현 완료를 뜻하지 않음.
 - `3.17.3-practice-line-graph-revision-spec.md` — Trend 표시 기준. 포맷 1~3은 이력이며 현행 포맷 4 계약은 3.17.6·3.18을 따른다.
 - `2.14-touch-edit-and-pan-spec.md` — 터치 입력·현재 제스처 복원·두 손가락 이동의 task-local 구현 기준. 기존 모바일 편집 제외 정책의 예외는 본 문서 범위로 한정한다.
 - `1.0-development-spec.md`
@@ -392,6 +393,9 @@ Appendix:
 - `2.12-manual-content-spec.md`
 
 `reference`
+- `3.17.1-practice-record-storage-design.md` — 저장 스키마·구포맷 용량 설계 이력. 현행은 3.20.
+- `3.19-practice-storage-implementation-preparation.md` — 저장 준비 변경·결정·검증 이력. 현행 저장 정책은 3.20.
+- `3.19.a-practice-storage-suggest.md` — 판정 정합성 구현 기록·저장 전달문 이력. 현행 저장 정책은 3.20.
 - `1.1-project-plan.md`
 - `1.2-master-spec.md`
 - `1.4-note-string-spec.md`
@@ -459,6 +463,14 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-20 Practice 기록 저장·IndexedDB 명세 통합
+
+- 사용자 요청으로 [3.20](3.20-practice-record-storage-spec.md)을 작성했다. 곡 식별·실행/완주·요약/상세 필드·포맷 4·IndexedDB·원자적 Top 10 저장/삭제·조회/재시도·용량 측정·검증을 한 파일로 모았다.
+- 3.17 §7·3.17.1·3.19·3.19.a의 저장 정책은 통합본으로 이관하고 원문은 이력으로 보존한다. 저장 작업은 하네스 → 3.20 순서로 재개한다. 3.18은 완료된 구조 개선 기록으로 유지한다.
+- 앞선 검토 제안은 승인하지 않았다. 상한 수치·식별 실패 수명·손상 요약 관리·모드 배율 표시·필터/삭제·DB 연결/탭 수명 등은 15절 미결 사항에 모았다. 이미 합의된 정책과 기존 구현 기본안도 구분했다.
+- 문서만 변경했으며 제품 코드·테스트·배포는 변경하지 않았다. 영구 저장은 아직 미구현이다. 다음은 3.20의 미결 사항 검토 후 구현 범위 확정이다.
+- 통합본과 새 진입 안내의 로컬 파일 링크 20개를 확인했고 `git diff --check`를 통과했다. 제품 코드 변경이 없어 빌드/제품 테스트는 실행하지 않았다.
 
 ### 2026-12-20 Gliss mid 도착음 재발음 면제·배포 완료
 
