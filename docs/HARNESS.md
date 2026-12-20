@@ -460,6 +460,13 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-20 Practice 채점 및 결과 분석 개편 배포 완료
+
+- 사용자 실연 확인 후 [테스트 사이트](https://b935342lys.github.io/spredtest/)에 배포했다. 제품 소스 `bab78d6`(주 변경 `582c1fb`), 배포 `8673c22`(주 변경 `93d183c`, 커밋명 `Practice 채점 및 결과 분석 개편`). [Pages 실행 50558796006](https://github.com/B935342LYS/spredtest/actions/runs/50558796006) build/deploy 성공.
+- Trend는 곡선 환산, 반감 기준 음정 80cent·타이밍 100ms다. 지속·반복 실패의 주황색 배경을 제거하고 대표점은 유지한다. 해당 점 조회에 `Sustained errors`/`Repeated errors`와 원곡 기준 시작·끝 시각을 표시한다. 채점·검출·평균 창·산점도는 유지한다.
+- 원본/배포본 test:game·8개 그래프 기준선·build(TypeScript/라이선스/피아노 자산 포함), Chrome 그래프 검사 통과. 배경 미표시·유형/구간 조회·기존 포인터/터치/키보드 및 고정 높이를 검사했다. src/styles/public 240개 파일 일치, 공개 페이지 HTTP 200·Chrome pageerror 0 확인. 공개 JS는 원시 악보 fixture의 Windows/Linux 줄바꿈 차이를 제외하고 로컬 빌드와 일치한다.
+- 다음은 아래 3.19.a의 저장 기능 구현이다. 이번 배포에는 연주 기록 영구 저장을 포함하지 않는다. 아래 미배포·실연 대기 기록은 각 작업 당시 상태로 보존한다.
+
 ### 2026-12-20 Practice 판정 정합성 구현 완료 — 저장 연결 전
 
 - 실연·비교 검토 후 Trend 민감도 보완: 두 계열 모두 곡선 환산을 사용하며 반감 기준은 음정 80cent·타이밍 100ms다. 음정의 임시 600cent 선형 환산을 대체하고 타이밍 환산·평균 창·실제 채점·산점도는 유지한다. 수치 계약은 [3.17.3](3.17.3-practice-line-graph-revision-spec.md) 2절을 따른다.
