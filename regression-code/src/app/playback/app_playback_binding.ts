@@ -54,7 +54,7 @@ import {
 import { syncGameModeUi } from "../game/game_ui";
 import type { PracticeRecordService } from "../game/records/practice_record_service";
 import type { PracticeCompletionReason, PracticeRun } from "../game/records/practice_record_types";
-import { countPracticeChartNotes } from "../game/records/practice_record_policy";
+import { countPracticeChartNotes, collectPracticePerformedTracks } from "../game/records/practice_record_policy";
 import { serializePracticeChart } from "../game/records/practice_record_identity";
 import { createPracticeStartConditions, buildPracticeResult } from "../game/result/practice_result_builder";
 import type { PracticeStartConditions } from "../game/result/practice_result_types";
@@ -799,7 +799,7 @@ export function bindPlaybackControls(
     // 그래프 초기화 실패와 독립적으로 시작 조건을 보관한다. Pause/Resume에서는 재생성하지 않는다.
     practiceStart = createPracticeStartConditions({ title: currentState.document.score.musicData.musicTitle,
       artist: currentState.document.score.musicData.musicArtist, mode: currentState.practiceJudgeMode,
-      activeTrackIds: currentState.activeTrackIds,
+      activeTrackIds: collectPracticePerformedTracks(currentState.analysis, currentState.activeTrackIds),
       effectiveTrackDifficulty: normalizeGameTrackDifficulty(currentState.document.score.musicData.scoreDifficulty) });
     // 구간/중간 시작은 저장에서 제외되므로 전체 트랙 음표 수 계산을 생략한다.
     // 유효한 0초 구간뿐 아니라 비어 있는 구간 설정도 일반 완주로 승격하지 않는다.

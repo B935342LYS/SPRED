@@ -50,6 +50,7 @@ async function main() {
     const result = await page.evaluate(async () => {
       const { createEmptyGameScoreSummary } = await import('/src/app/game/game_types.ts');
       const { collectAppDom } = await import('/src/app/app_dom.ts');
+      const { collectPracticePerformedTracks } = await import('/src/app/game/records/practice_record_policy.ts');
       const app = window.__startApp, binding = window.__startBinding, dom = collectAppDom();
       const runtime = app.getRuntime(), pending = [];
       runtime.backend.ensureStarted = () => new Promise((resolve, reject) => pending.push({ resolve, reject }));
@@ -64,6 +65,20 @@ async function main() {
         app.setState({ ...state, loop: { ...state.loop, enabled: false },
           gameMode: { kind: 'ready', summary: createEmptyGameScoreSummary(), pitchFrame: null } });
       };
+      const originalAnalysis = app.getState().analysis;
+      const enabled = ['basic', 'optional', 'extra'];
+      check(JSON.stringify(collectPracticePerformedTracks(originalAnalysis, enabled)) === '["basic"]', 'empty active tracks excluded');
+      const note = originalAnalysis.trackResults.flatMap(track => track.events).find(event => event.eventKind === 'note');
+      const extraNote = { ...originalAnalysis, trackResults: [
+        ...originalAnalysis.trackResults.filter(track => track.trackId !== 'extra' && track.trackId !== 'optional'),
+        { trackId: 'optional', events: [{ eventKind: 'rest' }] },
+        { trackId: 'extra', events: [{ ...note, trackId: 'extra' }] }
+      ] };
+      check(JSON.stringify(collectPracticePerformedTracks(extraNote, enabled)) === '["basic","extra"]', 'rest-only tracks excluded, note-bearing tracks retained');
+      check(JSON.stringify(collectPracticePerformedTracks(extraNote, ['basic', 'optional'])) === '["basic"]', 'inactive note track excluded');
+      check(collectPracticePerformedTracks(extraNote, ['optional']).length === 0, 'all empty yields no performed tracks');
+      check(enabled.length === 3, 'active track input preserved');
+      app.setState({ ...app.getState(), activeTrackIds: enabled });
       // 이전 일반 재생의 paused 위치와 새 Practice 입력을 일부러 다르게 만든다.
       ready(); runtime.controller.pauseAtSeconds(0.75); dom.seekInput.value = '0.25';
       app.setState({ ...app.getState(), loop: { ...app.getState().loop, enabled: true, startTick: 2, endTick: 16 } });
@@ -74,6 +89,7 @@ async function main() {
       pending.shift().resolve(); await flush();
       check(binding.started() && runtime.controller.getState().scoreStartedAt === 0.25, 'actual start must use prepared origin');
       const conditions = binding.conditions(), initialRun = binding.run();
+      check(JSON.stringify(conditions.activeTrackIds) === '["basic"]', 'real binding captures performed tracks');
       check(initialRun.chartNoteCount === null && initialRun.isRangePractice, "range skips note count");
       binding.toggle();
       check(app.getState().gameMode.kind === 'paused', 'pause');

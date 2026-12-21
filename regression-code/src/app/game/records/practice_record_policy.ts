@@ -1,9 +1,21 @@
 /** DB나 화면을 참조하지 않는 Practice 저장 자격 정책. */
 import type { AnalysisResult } from "../../../core/analyze/types";
+import type { TrackId } from "../../../core/score/types";
 import type { PracticeResult } from "../result/practice_result_types";
 import type { PracticeCompletionReason, PracticeRecordEligibility, PracticeRun } from "./practice_record_types";
 import type { PracticeRecordCandidate, PracticeRecordGroup, PracticeRecordRow, PracticeRecordSummary, PracticeSavePlan } from "./practice_record_types";
 import { readPracticeRecordSummary } from "./practice_record_codec";
+
+/**
+ * 기록할 연주 트랙을 시작 당시 분석 결과로 확정한다. Miss 여부와 무관하게 음표가 있으면 포함한다.
+ * - 인수 : analysis : 전체 악보의 분석 결과
+ * - 인수 : activeTrackIds : 사용자가 활성화한 트랙 순서
+ * - 반환값 : NoteEvent가 있는 활성 트랙의 새 배열. 앱의 활성 상태는 변경하지 않음
+ */
+export function collectPracticePerformedTracks(analysis: AnalysisResult, activeTrackIds: readonly TrackId[]): TrackId[] {
+  return activeTrackIds.filter(id => analysis.trackResults.some(track => track.trackId === id
+    && track.events.some(event => event.eventKind === "note")));
+}
 
 /**
  * 저장에 사용할 전체 트랙의 분석된 NoteEvent 수를 센다.

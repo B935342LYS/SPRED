@@ -73,7 +73,7 @@ async function main() {
         runtime.backend.ensureStarted = async () => {};
         runtime.backend.scheduleEvent = () => {}; runtime.backend.stopAll = () => {}; runtime.backend.getCurrentTime = () => 0;
         const state = app.getState();
-        app.setState({ ...state, practiceJudgeMode: mode, loop: { ...state.loop, enabled: false },
+        app.setState({ ...state, practiceJudgeMode: mode, activeTrackIds: ['basic', 'optional', 'extra'], loop: { ...state.loop, enabled: false },
           gameMode: { kind: 'ready', summary: createEmptyGameScoreSummary(), pitchFrame: null } });
         document.querySelector('.seek-input').value = '0';
         await playback.start(app.getState().gameMode.summary);
@@ -176,6 +176,8 @@ async function main() {
     await boot(); await complete(); await status('awaiting-choice');
     await page.locator('.practice-save-yes').click(); await status('saved');
     assert.equal(await recordCount(), 1);
+    assert.deepEqual(await page.evaluate(async () => (await window.__recordsApp.db.query()).rows[0].value.activeTrackIds), ['basic'], 'empty enabled tracks excluded from stored performance');
+    assert.deepEqual(await page.evaluate(() => window.__recordsApp.getState().activeTrackIds), ['basic', 'optional', 'extra'], 'UI enabled tracks remain unchanged');
     assert.equal(await page.locator('.practice-save-yes').isVisible(), false);
     assert.equal(await page.locator('.practice-save-no').isVisible(), false);
     assert.match(await page.locator('.practice-save-status').innerText(), /Saved. Rank 1/);
@@ -207,6 +209,9 @@ async function main() {
     await seed({ title: 'Unindexed damage', chartHash: null });
     await seed({ title: 'Unsupported', recordSchemaVersion: 2, chartHash: 'd'.repeat(64) });
     await page.locator('.records-all').click(); await waitLoaded();
+    assert.equal(await page.locator('.records-current-badge').count(), 1);
+    assert.ok((await page.locator('.records-group-open').allTextContents()).some(text => text.includes('UI Chart B - Previous artist')));
+    assert.match(await page.locator('.records-group-open').filter({ has: page.locator('.records-current-badge') }).innerText(), /UI Chart A.*testArtist/);
     assert.match(await page.locator('.records-corruption').innerText(), /2 damaged.*1 unavailable/);
     await page.locator('.records-search').fill('UI Chart B'); await chooseFirst(); await waitRows(1);
     await page.locator('.records-all').click();
@@ -352,6 +357,21 @@ async function main() {
     assert.equal(await page.locator('.practice-result-close-button').innerText(), '×');
     assert.equal(await page.locator('.result-title').innerText(), fixture.musicData.musicTitle);
     assert.equal(await page.locator('.practice-record-save').isVisible(), false, 'saved detail survives reload');
+    // Current는 현재 hash와 채점 버전이 모두 같은 묶음 하나에만 표시한다.
+    await closeResult();
+    await seed({ title: fixture.musicData.musicTitle, artist: fixture.musicData.musicArtist, chartHash: 'e'.repeat(64) });
+    await seed({ title: fixture.musicData.musicTitle, artist: fixture.musicData.musicArtist, judgeVersion: 2 });
+    await page.locator('.records-all').click(); await waitLoaded();
+    await page.locator('.records-search').fill('UI Chart A');
+    assert.equal(await page.locator('.records-group-open').count(), 3);
+    assert.equal(await page.locator('.records-current-badge').count(), 1);
+    assert.equal(await page.locator('.records-group-open').filter({ hasNot: page.locator('.records-current-badge') }).count(), 2);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.locator('#practice-records').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1), true, `Current group overflow ${width}`);
+      await page.screenshot({ path: join(__dirname, '../../.agents/tmp', `practice-records-current-${width}.png`) });
+    }
+    await page.locator('.records-current').click(); await waitRows(1);
     // 10행·긴 트랙명과 전체 곡 목록을 실제 DOM으로 표시하고 복귀 위치를 확인한다.
     await closeResult();
     for (let index = 0; index < 9; index++) await seed({ mode: index % 2 ? 'pro' : 'easy', activeTrackIds: ['basic', 'optional', 'extra'] });

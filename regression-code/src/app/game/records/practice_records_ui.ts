@@ -5,7 +5,7 @@ import type { PracticeDbNotice, PracticePersistence } from "../../../infra/pract
 import { openPracticeResultDialog } from "../result/practice_result_ui";
 import { PRACTICE_JUDGE_VERSION } from "../practice_score";
 import { countPracticeChartNotes } from "./practice_record_policy";
-import { serializePracticeChart } from "./practice_record_identity";
+import { serializePracticeChart, hashPracticeChart } from "./practice_record_identity";
 import type { PracticeRecordService, PracticeSaveStatus, PracticeDeletion } from "./practice_record_service";
 import type { PracticeCompletion, PracticeRecordGroup, PracticeRecordSummary } from "./practice_record_types";
 
@@ -114,6 +114,7 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
   let groupFocusKey: string | null = null;
   let detailTrigger: HTMLButtonElement | null = null;
   let latestRunId: string | null = null;
+  let currentChartHash: string | null = null;
 
   /** 문장을 안전하게 표시한다. - 인수 : text : 문장. - 인수 : error : 오류 표시. - 반환값 : 없음. */
   function tell(text: string, error = false): void { message.textContent = text; message.dataset.error = String(error); element<HTMLElement>(board, ".records-refresh").hidden = !error; }
@@ -155,11 +156,18 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
       const row = document.createElement("div"); row.className = "records-group";
       const open = document.createElement("button"); open.type = "button"; open.className = "records-group-open";
       open.dataset.key = groupKey(pair);
-      const name = document.createElement("strong"); name.textContent = group.latest.title;
+      const heading = document.createElement("span"); heading.className = "records-group-heading";
+      const name = document.createElement("strong"); name.textContent = [group.latest.title, group.latest.artist].filter(Boolean).join(" - ");
+      heading.append(name);
+      if (group.chartHash === currentChartHash && group.judgeVersion === PRACTICE_JUDGE_VERSION) {
+        const badge = document.createElement("span"); badge.className = "records-current-badge";
+        badge.textContent = "Current"; badge.title = "Matches the current chart and scoring rules";
+        heading.append(badge);
+      }
       const info = document.createElement("span");
       info.textContent = `${duration(group.latest.chartDurationMs)} · ${group.latest.chartNoteCount} notes · ${group.count} ${group.count === 1 ? "record" : "records"}`;
       const date = document.createElement("span"); date.textContent = `Latest ${localDateTime(group.latest.completedAtMs)[0]}`;
-      open.append(name, info, date);
+      open.append(heading, info, date);
       open.addEventListener("click", () => {
         groupScroll = groupList.scrollTop; boardScroll = board.scrollTop; groupFocusKey = groupKey(pair);
         void loadGroup(pair);
@@ -294,11 +302,18 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
         const serialized = serializePracticeChart(state.document, state.parsed);
         const read = await service.listChart(serialized, PRACTICE_JUDGE_VERSION);
         if (!active(token)) return token;
+        currentChartHash = read.chartHash;
         selected = [read.chartHash, PRACTICE_JUDGE_VERSION];
         renderCount(read.count); renderRecords(read.records);
       } else {
-        const read = await service.listAll();
+        const state = getState();
+        // 현재 악보를 await 전에 고정한다. 식별 실패가 전체 기록 열람을 막지는 않는다.
+        let identity: Promise<string | null>;
+        try { identity = hashPracticeChart(serializePracticeChart(state.document, state.parsed)).catch(() => null); }
+        catch { identity = Promise.resolve(null); }
+        const [read, chartHash] = await Promise.all([service.listAll(), identity]);
         if (!active(token)) return token;
+        currentChartHash = chartHash;
         groups = read.groups.slice().sort((a, b) => b.latest.completedAtMs - a.latest.completedAtMs || b.latest.sequence - a.latest.sequence);
         renderCount(read.count);
         corruptedCount = read.corruptedKeys.length;
@@ -442,6 +457,7 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
     },
     /** 악보 변경으로 이전 응답과 확인을 무효화한다. - 인수 : 없음. - 반환값 : 없음. */
     chartChanged() {
+      currentChartHash = null;
       pendingCompletion = null; latestRunId = null; detailTrigger = null;
       generation += 1; detailGeneration += 1; resultRunId = null; savePanel.hidden = true;
       if (confirm.open) confirm.close("cancel");

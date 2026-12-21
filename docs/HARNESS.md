@@ -464,9 +464,15 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-22 빈 활성 트랙 제외·All records Current 표시
+
+- 신규 연주 시작 시 분석된 NoteEvent가 있는 활성 트랙만 결과/기록 스냅샷에 고정한다. 쉼표만 있거나 빈 트랙은 제외하고, 전부 Miss여도 음표가 있으면 포함한다. 토글·판정·그래프·악보 식별은 유지하며 과거 기록을 현재 악보로 보정하지 않는다.
+- All records 묶음 이름에 아티스트를 추가하고 현재 열린 악보의 chartHash와 현행 judgeVersion이 모두 같은 묶음에만 Current 배지를 표시한다. 최대 한 묶음에 표시하며 다른 채점 버전이나 동명·다른 hash는 제외한다. 번호/계보/최신 버전 추정은 도입하지 않는다. 식별 실패 시 목록 조회는 유지한다.
+- `typecheck`, `build`, `test:game`, `test:practice-start-browser`, `test:practice-records-ui`, `git diff --check`를 통과했다. 격리 DB 브라우저 검사에서 빈 두 트랙을 활성화한 실제 연주의 저장 목록, 토글 유지, 새로고침, 동명 다른 악보/같은 악보 다른 채점 버전의 배지를 확인했고 320/1280px에서 가로 넘침이 없음을 확인했다. 기존 로컬 변경을 보존했으며 커밋·배포는 하지 않았다.
+
 ### 2026-12-22 기존 기록 기반 자동 저장·정확도 보정 순위
 
-- 사용자 확정: 같은 chartHash의 기록이 있으면 채점 버전과 무관하게 자동 저장한다. 없으면 `Automatically save results for this chart?` / Enable / No thanks를 표시한다. 응답 뒤 질문·버튼은 제거한다. 별도 영구 설정은 없으며 모든 버전의 해당 곡 기록을 삭제하면 다시 묻는다. `byChart` 첫 인덱스 키만 조회하며 DB 버전/저장소는 유지한다.
+- 사용자 확정: 같은 chartHash의 기록이 있으면 채점 버전과 무관하게 자동 저장한다. 없으면 `Automatically save results for this chart?` / Yes / No를 표시한다. 응답 뒤 질문·버튼은 제거한다. 별도 영구 설정은 없으며 모든 버전의 해당 곡 기록을 삭제하면 다시 묻는다. `byChart` 첫 인덱스 키만 조회하며 DB 버전/저장소는 유지한다.
 - 최초 조회 실패는 승인이나 부재로 간주하지 않고 Retry로 조회부터 재시도한다. 모드 종료/악보 변경/새 실제 시작 뒤 늦은 조회로 저장하지 않는다. 승인 접수 후 저장·실패 재시도는 기존 runId와 수명을 유지한다.
 - 순위는 Score × Pitch 비율 × Timing 비율, 동점은 Score/완료 시각/순번 내림차순이다. Easy와 사용자 확정한 미측정 Timing(null)은 계수 1, 실제 0%는 0이다. Easy ×0.8·표시 총점·판정/레코드 포맷은 유지한다. 목록과 Top 10 교체가 같은 비교 함수를 사용한다. 기존 기록도 새 순서로 조회하며 이미 삭제된 기록은 복구하지 않는다.
 - `test:practice-records`, `test:practice-records-browser`, `test:practice-records-ui`, `test:practice-start-browser`, `test:practice-graph-browser`, 타입 검사 포함 `build`, `git diff --check` 통과. 새로고침 자동 저장, 다른 채점 버전의 존재 확인, 전부 삭제 후 재질문, 조회 실패/늦은 응답, 정확도 역전·실제 최하위 교체·표시 순위 일치를 검사했다. 개발 서버가 이전 정책을 제공한 문제를 재시작으로 해소하고 새 함수 제공 확인 후 브라우저 검사를 다시 통과했다. 실마이크·타 브라우저 실사용 검증은 별도다.
