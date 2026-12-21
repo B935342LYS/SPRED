@@ -26,6 +26,7 @@ export type PracticeDbNotice = "blocked" | "versionchange" | "closed";
 export type PracticePersistence = "persistent" | "not-persistent" | "unsupported" | "error";
 /** 서비스가 사용하는 좁은 DB 인터페이스. */
 export type PracticeRecordDb = {
+  hasChart(chartHash: string): Promise<boolean>;
   query(chart?: readonly [string, number]): Promise<PracticeDbQuery>;
   readPair(key: IDBValidKey): Promise<{ summary: PracticeDbRow | null; detail: PracticeDbRow | null }>;
   save<T>(input: PracticeDbSaveInput<T>): Promise<PracticeDbSaveResult<T>>;
@@ -113,6 +114,17 @@ export function createPracticeRecordDb(options: { name?: string; onNotice?: (not
   }
 
   return {
+    /** 버전과 무관하게 같은 악보의 첫 인덱스 키만 확인한다. - 인수 : chartHash : 악보 식별값. - 반환값 : 기록 존재 여부. */
+    async hasChart(chartHash) {
+      return transact(await open(), "readonly", tx => {
+        let exists = false;
+        // 복합 키의 첫 항목 범위만 조회한다. 요약/그래프 전체를 복제하지 않는다.
+        const range = IDBKeyRange.bound([chartHash], [chartHash, []]);
+        const request = tx.objectStore("records").index("byChart").openKeyCursor(range);
+        request.onsuccess = () => { exists = request.result !== null; };
+        return () => exists;
+      });
+    },
     /** 요약 목록을 조회한다. - 인수 : chart : 선택 곡/버전 또는 전체. - 반환값 : 요약과 실제 전체 건수. */
     async query(chart) {
       return transact(await open(), "readonly", tx => {

@@ -43,6 +43,8 @@ async function main(){
  const run=app.service.prepareRun(runInput,()=> '[]');app.service.confirmStart(run,0);
  const result=structuredClone(base);window.__weakResults.push(new WeakRef(result),new WeakRef(result.graph.data.scatter.pitch.atMs.buffer));
  app.service.completeRun(run,'targets-complete',Date.now(),result);
+ for(let i=0;i<1000&&app.service.getStatus().kind==='checking';i++)await new Promise(r=>setTimeout(r,1));
+ if(app.service.getStatus().kind!=='awaiting-choice')throw Error('initial chart lookup did not reach consent');
  if(status==='failed'){app.service.setSaveChoice(true,run.runId);for(let i=0;i<100&&app.service.getStatus().kind!=='failed';i++)await new Promise(r=>setTimeout(r,1));if(app.service.getStatus().kind!=='failed'||app.service.getStatus().error?.message!=='injected save failure')throw Error('failure not reached')}
  else if(status==='declined')app.service.setSaveChoice(false,run.runId);
  if(ending==='exit')app.service.leavePractice();

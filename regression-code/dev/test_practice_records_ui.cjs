@@ -88,8 +88,7 @@ async function main() {
     const waitRows = count => page.waitForFunction(count => document.querySelectorAll('.practice-record-row').length === count, count);
     const waitLoaded = () => page.waitForFunction(() => !document.querySelector('.records-count').textContent.includes('Loading'));
     const chooseFirst = async () => {
-      const value = await page.locator('.records-chart-select option').nth(1).getAttribute('value');
-      await page.locator('.records-chart-select').selectOption(value);
+      await page.locator('.records-group-open').first().click();
     };
     const seed = values => page.evaluate(async values => {
       const app = window.__recordsApp;
@@ -121,21 +120,22 @@ async function main() {
     await page.locator('.practice-records-button').click(); await waitLoaded();
     assert.match(await page.locator('.records-message').innerText(), /No saved records/);
     // 제품 상한/사전 안내의 경계만 주입하여 실제 UI 표시를 확인한다.
-    for (const total of [899, 900, 1000]) {
+    for (const total of [900, 949, 950, 1000]) {
       await page.evaluate(total => {
         const service = window.__recordsApp.service;
         window.__originalCountQuery ??= service.listChart;
         service.listChart = async (...args) => ({ ...await window.__originalCountQuery(...args), count: total });
       }, total);
-      await page.locator('.records-refresh').click(); await waitLoaded();
+      await page.locator('.records-refresh').evaluate(button => button.click()); await waitLoaded();
       const text = await page.locator('.records-count').innerText();
-      assert.ok(text.startsWith(`${total} / 1000`));
-      assert.equal(text.includes('Near the record limit'), total === 900);
-      assert.equal(text.includes('Record limit reached'), total === 1000);
+      assert.ok(text.startsWith(`Record storage: ${total}/1000`));
+      assert.equal(text.includes('Storage nearly full'), total === 950);
+      assert.equal(text.includes('Storage full'), total === 1000);
     }
     await page.evaluate(() => { window.__recordsApp.service.listChart = window.__originalCountQuery; });
     await page.waitForFunction(() => window.__persistCalls === 1);
-    assert.match(await page.locator('.records-persistence').innerText(), /not granted/);
+    assert.match(await page.locator('.records-count').getAttribute('title'), /may clear/);
+    assert.equal(await page.locator('.records-persistence').count(), 0);
     await closeBoard(); await page.locator('.practice-records-button').click(); await waitLoaded();
     assert.equal(await page.evaluate(() => window.__persistCalls), 1);
 
@@ -147,7 +147,7 @@ async function main() {
     await page.locator('.records-return-result').click();
     assert.equal(await page.locator('#practice-result').evaluate(dialog => dialog.open), true);
     assert.equal(await page.locator('.practice-record-save').isVisible(), true);
-    assert.equal(await page.locator('.practice-save-status').innerText(), 'Send to the leaderboard?');
+    assert.equal(await page.locator('.practice-save-status').innerText(), 'Automatically save results for this chart?');
     assert.equal(await page.locator('.result-difficulty').innerText(), 'Basic.1');
     assert.equal(await page.locator('.result-record-info').count(), 0);
     // Full Combo가 있는 최대 높이 배치를 검사한다. 점수/저장 데이터는 변경하지 않는다.
@@ -172,33 +172,54 @@ async function main() {
     assert.equal(await page.locator('.result-title b').count(), 0, 'metadata rendered as text');
     await page.locator('.practice-save-no').click(); await status('declined');
     assert.equal(await recordCount(), 0);
+    assert.equal(await page.locator('.practice-save-yes').isVisible(), false);
+    await boot(); await complete(); await status('awaiting-choice');
     await page.locator('.practice-save-yes').click(); await status('saved');
     assert.equal(await recordCount(), 1);
+    assert.equal(await page.locator('.practice-save-yes').isVisible(), false);
+    assert.equal(await page.locator('.practice-save-no').isVisible(), false);
     assert.match(await page.locator('.practice-save-status').innerText(), /Saved. Rank 1/);
-    await page.locator('.practice-save-no').click();
-    assert.equal(await page.evaluate(() => window.__recordsApp.service.getSaveChoice()), false, 'saved result can change future choice');
-    await page.locator('.practice-save-yes').click();
+    // 새로고침으로 메모리 선택이 없어져도 같은 악보의 DB 기록을 근거로 자동 저장한다.
+    await boot();
     await complete('easy'); await status('saved');
     assert.equal(await recordCount(), 2, 'same chart saves subsequent run without new consent');
     assert.equal(await page.locator('.result-timing-accuracy').isVisible(), false);
     await page.locator('.result-records-button').click(); await waitRows(2);
+    assert.deepEqual(await page.locator('.records-table th').allTextContents(), ['Rank', 'Date & time', 'Mode / Tracks', 'Score', 'Pitch', 'Timing', 'Max combo', 'Actions']);
+    assert.equal(await page.locator('.record-current').count(), 1);
+    assert.equal(await page.locator('.record-current .record-mode').innerText(), 'Easy');
+    assert.equal(await page.locator('.records-storage-meter').getAttribute('value'), '2');
+    assert.match(await page.locator('.records-chart-meta').innerText(), /notes/);
     assert.equal(await page.locator('.records-chart-picker').isVisible(), false);
     await page.locator('.record-details').first().click();
     await page.waitForFunction(() => document.querySelector('#practice-result').open);
     assert.equal(await page.locator('#practice-result h2').innerText(), 'Saved Result');
+    assert.equal(await page.locator('.result-records-button').isVisible(), false);
+    assert.equal(await page.locator('.practice-result-close-button').innerText(), '×');
     assert.equal(await page.locator('.practice-record-save').isVisible(), false);
     await page.evaluate(() => window.__recordsApp.ui.onStatus({ kind: 'failed', runId: 'old-run' }));
     assert.equal(await page.locator('.practice-record-save').isVisible(), false, 'late status cannot attach controls to saved detail');
     await closeResult();
+    assert.equal(await page.locator('.record-details').first().evaluate(button => document.activeElement === button), true);
     const otherHash = 'b'.repeat(64);
     await seed({ title: 'UI Chart B', artist: 'Previous artist', chartHash: otherHash, judgeVersion: 2 });
     await seed({ title: 'Damaged', totalScore: null });
     await seed({ title: 'Unindexed damage', chartHash: null });
-    await seed({ title: 'Unsupported', recordSchemaVersion: 2 });
+    await seed({ title: 'Unsupported', recordSchemaVersion: 2, chartHash: 'd'.repeat(64) });
     await page.locator('.records-all').click(); await waitLoaded();
-    assert.match(await page.locator('.records-corruption').innerText(), /2 corrupted.*1 unsupported/);
+    assert.match(await page.locator('.records-corruption').innerText(), /2 damaged.*1 unavailable/);
     await page.locator('.records-search').fill('UI Chart B'); await chooseFirst(); await waitRows(1);
-    assert.equal(await page.locator('.records-version-note').isVisible(), true);
+    await page.locator('.records-all').click();
+    assert.equal(await page.locator('.records-all').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.records-search').inputValue(), 'UI Chart B');
+    assert.equal(await page.locator('.records-group-open').evaluate(button => document.activeElement === button), true);
+    await chooseFirst(); await waitRows(1);
+    assert.equal(await page.locator('.records-all').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.records-current').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.records-back').count(), 0);
+    assert.equal(await page.locator('.records-chart-title').innerText(), 'UI Chart B - Previous artist');
+    assert.equal(await page.locator('.records-version-note').count(), 0);
+    assert.equal((await page.locator('#practice-records').innerText()).includes('Scoring'), false);
     await page.locator('.record-details').click();
     await page.waitForFunction(() => document.querySelector('#practice-result').open);
     assert.equal(await page.locator('.result-title').innerText(), 'UI Chart B');
@@ -219,14 +240,15 @@ async function main() {
     await page.locator('.record-delete').click(); await page.locator('.records-confirm-delete').click();
     await page.waitForFunction(() => document.querySelector('.records-message').textContent === 'Records deleted.');
     assert.equal(await recordCount(), 5);
-    await page.locator('.records-search').fill('UI Chart A'); await chooseFirst(); await waitRows(2);
-    await page.locator('.records-delete-chart').click();
+    if (await page.locator('.records-list').isVisible()) await page.locator('.records-all').click();
+    await page.locator('.records-search').fill('UI Chart A');
+    await page.locator('.record-delete-group').click();
     await page.waitForFunction(() => document.querySelector('#practice-record-delete').open);
     await seed({ title: 'UI Chart A <b>literal</b>' });
     await page.locator('.records-confirm-delete').click();
     await page.waitForFunction(() => document.querySelector('.records-message').textContent.includes('confirm deletion again'));
-    await waitRows(3);
-    await page.locator('.records-delete-chart').click(); await page.locator('.records-confirm-delete').click();
+    assert.match(await page.locator('.records-group-open').innerText(), /3 records/);
+    await page.locator('.record-delete-group').click(); await page.locator('.records-confirm-delete').click();
     await page.waitForFunction(() => document.querySelector('.records-message').textContent === 'Records deleted.');
     assert.equal(await recordCount(), 3, 'normal group delete preserves damage and unsupported');
     await page.locator('.records-cleanup').click(); await page.locator('.records-confirm-delete').click();
@@ -250,14 +272,14 @@ async function main() {
     assert.equal(await page.locator('.records-retry').isVisible(), true);
     assert.equal(await page.locator('.records-retry-status').innerText(), 'Save failed.');
     assert.equal(await page.locator('.records-retry-button').innerText(), 'Retry');
-    await page.locator('.records-dont-save').click(); await status('declined');
-    assert.equal(await page.locator('.records-retry-button').isVisible(), false);
+    assert.equal(await page.locator('.records-dont-save').isVisible(), false);
     await page.locator('.records-return-result').click();
+    assert.equal(await page.locator('.practice-save-yes').isVisible(), false);
     await page.evaluate(() => {
       const db = window.__recordsApp.db, original = db.save;
       db.save = async () => { db.save = original; throw new Error('test failure'); };
     });
-    await page.locator('.practice-save-yes').click(); await status('failed');
+    await page.locator('.practice-save-retry').click(); await status('failed');
     await page.locator('.result-records-button').click(); await waitLoaded();
     await page.locator('.records-retry-button').click(); await status('saved'); await waitRows(1);
     assert.equal(await page.locator('.records-retry').isVisible(), false);
@@ -326,8 +348,46 @@ async function main() {
     await page.locator('.record-details').click();
     await page.waitForFunction(() => document.querySelector('#practice-result').open);
     assert.equal(await page.locator('#practice-result h2').innerText(), 'Saved Result');
+    assert.equal(await page.locator('.result-records-button').isVisible(), false);
+    assert.equal(await page.locator('.practice-result-close-button').innerText(), '×');
     assert.equal(await page.locator('.result-title').innerText(), fixture.musicData.musicTitle);
     assert.equal(await page.locator('.practice-record-save').isVisible(), false, 'saved detail survives reload');
+    // 10행·긴 트랙명과 전체 곡 목록을 실제 DOM으로 표시하고 복귀 위치를 확인한다.
+    await closeResult();
+    for (let index = 0; index < 9; index++) await seed({ mode: index % 2 ? 'pro' : 'easy', activeTrackIds: ['basic', 'optional', 'extra'] });
+    await page.locator('.records-refresh').evaluate(button => button.click()); await waitRows(10);
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 768 });
+      assert.equal(await page.locator('#practice-records').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1), true, `10 rows overflow ${width}`);
+      assert.equal(await page.locator('.records-delete-chart').count(), 0);
+      assert.equal(await page.locator('.record-delete-group:visible').count(), 0);
+      assert.equal(await page.locator('.record-tracks').first().innerText(), 'Basic + Optional + Extra');
+      if (width === 1280) {
+        const sizes = await page.locator('#practice-records').evaluate(dialog => ({
+          rows: [...dialog.querySelectorAll('.practice-record-row')].map(row => row.getBoundingClientRect().height),
+          height: dialog.getBoundingClientRect().height,
+          tracks: [...dialog.querySelectorAll('.record-tracks')].map(track => track.getBoundingClientRect().height)
+        }));
+        assert.ok(sizes.rows.every(height => height <= 45), JSON.stringify(sizes));
+        assert.ok(sizes.tracks.every(height => height <= 16), JSON.stringify(sizes));
+        assert.ok(sizes.height <= 744, JSON.stringify(sizes));
+        assert.equal(await page.locator('#practice-records').evaluate(dialog => dialog.scrollHeight <= dialog.clientHeight + 1), true, 'ten rows fit at 1280x768');
+      }
+      await page.screenshot({ path: join(__dirname, '../../.agents/tmp', `practice-records-ten-${width}.png`) });
+    }
+    for (let index = 0; index < 20; index++) await seed({ title: `Browse song ${String(index).padStart(2, '0')}`, chartHash: index.toString(16).padStart(64, 'c') });
+    await page.locator('.records-all').click(); await waitLoaded();
+    await page.locator('.records-search').fill('Browse song');
+    assert.equal(await page.locator('.records-group-open').count(), 20);
+    await page.locator('.records-group-open').last().scrollIntoViewIfNeeded();
+    const scroll = await page.locator('.records-groups').evaluate(list => list.scrollTop);
+    assert.ok(scroll > 0);
+    await page.locator('.records-group-open').last().click(); await waitRows(1);
+    await page.locator('.records-all').click();
+    assert.equal(await page.locator('.records-search').inputValue(), 'Browse song');
+    assert.equal(await page.locator('.records-groups').evaluate(list => list.scrollTop), scroll);
+    assert.equal(await page.locator('.records-group-open').last().evaluate(button => document.activeElement === button), true);
+    await page.screenshot({ path: join(__dirname, '../../.agents/tmp/practice-records-groups.png') });
     assert.deepEqual(errors, []);
     await page.evaluate(async name => {
       window.__recordsApp.db.close();

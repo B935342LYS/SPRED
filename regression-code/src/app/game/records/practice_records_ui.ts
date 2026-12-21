@@ -4,6 +4,7 @@ import { PRACTICE_RECORD_LIMIT, PRACTICE_RECORD_WARNING_COUNT } from "./practice
 import type { PracticeDbNotice, PracticePersistence } from "../../../infra/practice_record_db";
 import { openPracticeResultDialog } from "../result/practice_result_ui";
 import { PRACTICE_JUDGE_VERSION } from "../practice_score";
+import { countPracticeChartNotes } from "./practice_record_policy";
 import { serializePracticeChart } from "./practice_record_identity";
 import type { PracticeRecordService, PracticeSaveStatus, PracticeDeletion } from "./practice_record_service";
 import type { PracticeCompletion, PracticeRecordGroup, PracticeRecordSummary } from "./practice_record_types";
@@ -16,18 +17,27 @@ export type PracticeRecordsUi = {
   onDbNotice(notice: PracticeDbNotice): void;
   chartChanged(): void;
 };
-const retryKinds = new Set<PracticeSaveStatus["kind"]>(["failed", "capacity-reached", "cleanup-required", "duplicate-unavailable"]);
+const retryKinds = new Set<PracticeSaveStatus["kind"]>(["check-failed", "failed", "capacity-reached", "cleanup-required", "duplicate-unavailable"]);
 const labels = { basic: "Basic", optional: "Optional", extra: "Extra" };
 
-/** 트랙 난이도를 표시한다. - 인수 : value : 당시 조건. - 반환값 : 고정 트랙명과 저장 난이도. */
-function tracks(value: Pick<PracticeRecordSummary, "activeTrackIds" | "effectiveTrackDifficulty">): string {
-  return value.activeTrackIds.map(id => `${labels[id]} (×${value.effectiveTrackDifficulty[id]})`).join(" + ");
+/** 활성 트랙 이름을 표시한다. - 인수 : value : 당시 조건. - 반환값 : 고정 트랙명. */
+function tracks(value: Pick<PracticeRecordSummary, "activeTrackIds">): string {
+  return value.activeTrackIds.map(id => labels[id]).join(" + ");
+}
+/** 현지 날짜와 시각을 일정한 폭으로 표시한다. - 인수 : ms : 완료 시각. - 반환값 : 날짜·시각 문자열. */
+function localDateTime(ms: number): readonly [string, string] {
+  const date = new Date(ms);
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(value => String(value).padStart(2, "0")).join("-");
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(value => String(value).padStart(2, "0")).join(":");
+  return [day, time];
 }
 /** 저장 상태를 사용자 문장으로 바꾼다. - 인수 : status : 작은 상태. - 반환값 : 안내 문장. */
 function saveMessage(status: PracticeSaveStatus): string {
   switch (status.kind) {
     case "idle": return "";
-    case "awaiting-choice": return "Send to the leaderboard?";
+    case "checking": return "Checking saved records…";
+    case "check-failed": return "Could not check saved records. Retry.";
+    case "awaiting-choice": return "Automatically save results for this chart?";
     case "declined": return "Not saved.";
     case "saving": return "Saving…";
     case "saved": return `Saved. Rank ${status.rank}.`;
@@ -51,9 +61,10 @@ function saveMessage(status: PracticeSaveStatus): string {
  * - 인수 : dom : 앱 DOM
  * - 인수 : service : 기록 서비스
  * - 인수 : getState : 현재 악보/Practice 상태 조회
+ * - 인수 : getDurationMs : 현재 재생 runtime의 전체 악보 길이 조회
  * - 반환값 : main의 상태 통지용 컨트롤러
  */
-export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService, getState: () => AppState): PracticeRecordsUi {
+export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService, getState: () => AppState, getDurationMs: () => number): PracticeRecordsUi {
   const board = dom.practiceRecordsDialog, confirm = dom.practiceRecordDeleteDialog, resultDialog = dom.practiceResultDialog;
   /** 정적 요소를 조회한다. - 인수 : root : 영역. - 인수 : selector : 선택자. - 반환값 : 요구한 요소. */
   function element<T extends HTMLElement>(root: ParentNode, selector: string): T {
@@ -65,14 +76,16 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
   const allButton = element<HTMLButtonElement>(board, ".records-all");
   const picker = element<HTMLElement>(board, ".records-chart-picker");
   const search = element<HTMLInputElement>(board, ".records-search");
-  const select = element<HTMLSelectElement>(board, ".records-chart-select");
+  const groupList = element<HTMLElement>(board, ".records-groups");
+  const meta = element<HTMLElement>(board, ".records-chart-meta");
+  const meter = element<HTMLProgressElement>(board, ".records-storage-meter");
+  const manage = element<HTMLButtonElement>(board, ".records-manage");
   const list = element<HTMLElement>(board, ".records-list");
   const title = element<HTMLElement>(board, ".records-chart-title");
   const message = element<HTMLElement>(board, ".records-message");
   const count = element<HTMLElement>(board, ".records-count");
   const corruption = element<HTMLElement>(board, ".records-corruption");
-  const versionNote = element<HTMLElement>(board, ".records-version-note");
-  const deleteChart = element<HTMLButtonElement>(board, ".records-delete-chart");
+  const context = element<HTMLElement>(board, ".records-context");
   const cleanup = element<HTMLButtonElement>(board, ".records-cleanup");
   const retryPanel = element<HTMLElement>(board, ".records-retry");
   const retryButton = element<HTMLButtonElement>(board, ".records-retry-button");
@@ -83,6 +96,8 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
   const no = element<HTMLButtonElement>(resultDialog, ".practice-save-no");
   const retry = element<HTMLButtonElement>(resultDialog, ".practice-save-retry");
   const resultLink = element<HTMLButtonElement>(resultDialog, ".result-records-button");
+  const resultClose = element<HTMLButtonElement>(resultDialog, ".practice-result-close-button");
+  const resultCloseLabel = resultClose.textContent;
   let scope: "current" | "all" = "current";
   let generation = 0, detailGeneration = 0;
   let resultRunId: string | null = null;
@@ -93,44 +108,88 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
   let mutation = false;
   let persistenceRequested = false;
   let persistence: PracticePersistence | "checking" = "checking";
+  let groupScroll = 0;
+  let boardScroll = 0;
+  let corruptedCount = 0;
+  let groupFocusKey: string | null = null;
+  let detailTrigger: HTMLButtonElement | null = null;
+  let latestRunId: string | null = null;
 
   /** 문장을 안전하게 표시한다. - 인수 : text : 문장. - 인수 : error : 오류 표시. - 반환값 : 없음. */
-  function tell(text: string, error = false): void { message.textContent = text; message.dataset.error = String(error); }
+  function tell(text: string, error = false): void { message.textContent = text; message.dataset.error = String(error); element<HTMLElement>(board, ".records-refresh").hidden = !error; }
   /** 전체 건수와 사전 안내를 갱신한다. - 인수 : total : 실제 저장 행 수. - 반환값 : 없음. */
   function renderCount(total: number): void {
-    count.textContent = `${total} / ${PRACTICE_RECORD_LIMIT} records stored in this browser.`;
-    if (total >= PRACTICE_RECORD_LIMIT) count.textContent += " Record limit reached. Delete records to save new charts.";
-    else if (total >= PRACTICE_RECORD_WARNING_COUNT) count.textContent += " Near the record limit. Consider deleting old records.";
+    count.textContent = `Record storage: ${total}/${PRACTICE_RECORD_LIMIT}`;
+    if (total >= PRACTICE_RECORD_LIMIT) count.textContent += " Storage full. Delete unused records.";
+    else if (total >= PRACTICE_RECORD_WARNING_COUNT) count.textContent += " Storage nearly full.";
+    meter.max = PRACTICE_RECORD_LIMIT; meter.value = total; meter.hidden = false;
+    meter.dataset.warning = String(total >= PRACTICE_RECORD_WARNING_COUNT);
+    manage.hidden = total < PRACTICE_RECORD_WARNING_COUNT || (scope === "all" && selected === null);
   }
   /** 쿼리 세대와 모달 수명을 확인한다. - 인수 : token : 요청 당시 세대. - 반환값 : 표시 가능한지. */
   function active(token: number): boolean { return board.open && token === generation; }
   /** 곡 목록 선택키를 만든다. - 인수 : value : 곡/버전. - 반환값 : 내부 옵션값. */
   function groupKey(value: readonly [string, number]): string { return `${value[0]}:${value[1]}`; }
-  /** 검색 결과의 곡 옵션만 갱신한다. - 인수 : invalidate : 선택 해제 시 이전 요청을 무효화할지. - 반환값 : 없음. */
-  function renderOptions(invalidate = true): void {
+  /** 악보 길이를 분·초로 표시한다. - 인수 : ms : 전체 길이. - 반환값 : 표시 문자열. */
+  function duration(ms: number): string {
+    const seconds = Math.floor(ms / 1000);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+  /** 전체 곡 목록과 곡별 순위 화면을 전환한다. - 인수 : isGroupList : 목록 표시 여부. - 반환값 : 없음. */
+  function showGroups(isGroupList: boolean): void {
+    picker.hidden = groupList.hidden = !isGroupList;
+    currentButton.setAttribute("aria-pressed", String(scope === "current"));
+    allButton.setAttribute("aria-pressed", String(scope === "all" && isGroupList));
+    context.hidden = list.hidden = isGroupList;
+    corruption.hidden = !isGroupList || !corruption.textContent;
+    cleanup.hidden = !isGroupList || corruptedCount === 0;
+    if (isGroupList) manage.hidden = true;
+  }
+  /** 제목 검색에 맞는 곡 목록을 구성한다. - 인수 : 없음. - 반환값 : 없음. */
+  function renderGroups(): void {
     const term = search.value.trim().toLocaleLowerCase();
-    select.replaceChildren(new Option("Select a chart", ""));
+    groupList.replaceChildren(); showGroups(true);
     for (const group of groups) {
       if (!group.latest.title.toLocaleLowerCase().includes(term)) continue;
-      select.add(new Option(`${group.latest.title} — ${group.latest.artist} · v${group.judgeVersion} · ${group.count} records`, groupKey([group.chartHash, group.judgeVersion])));
+      const pair = [group.chartHash, group.judgeVersion] as const;
+      const row = document.createElement("div"); row.className = "records-group";
+      const open = document.createElement("button"); open.type = "button"; open.className = "records-group-open";
+      open.dataset.key = groupKey(pair);
+      const name = document.createElement("strong"); name.textContent = group.latest.title;
+      const info = document.createElement("span");
+      info.textContent = `${duration(group.latest.chartDurationMs)} · ${group.latest.chartNoteCount} notes · ${group.count} ${group.count === 1 ? "record" : "records"}`;
+      const date = document.createElement("span"); date.textContent = `Latest ${localDateTime(group.latest.completedAtMs)[0]}`;
+      open.append(name, info, date);
+      open.addEventListener("click", () => {
+        groupScroll = groupList.scrollTop; boardScroll = board.scrollTop; groupFocusKey = groupKey(pair);
+        void loadGroup(pair);
+      });
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "record-delete-group";
+      remove.textContent = "Delete group"; remove.setAttribute("aria-label", `Delete group ${group.latest.title}`);
+      remove.addEventListener("click", () => { void requestDeletion({ kind: "chart", chart: pair }, group.latest.title); });
+      row.append(open, remove); groupList.append(row);
     }
-    select.value = selected ? groupKey(selected) : "";
-    if (selected && !select.value) {
-      if (invalidate) { generation += 1; detailGeneration += 1; }
-      selected = null; list.replaceChildren(); deleteChart.disabled = true;
-      title.textContent = "Select a chart"; versionNote.hidden = true;
-      tell(select.options.length === 1 ? "No matching chart titles." : "Select a chart to view its records.");
-    }
+    tell(groupList.childElementCount ? "" : term ? "No matching records." : "No saved scores yet.");
+  }
+  /** 검색과 스크롤 위치를 보존하며 곡 목록으로 돌아간다. - 인수 : 없음. - 반환값 : 없음. */
+  function returnToGroups(): void {
+    generation += 1; detailGeneration += 1; scope = "all"; selected = null; list.replaceChildren();
+    renderGroups();
+    const focus = [...groupList.querySelectorAll<HTMLButtonElement>(".records-group-open")].find(button => button.dataset.key === groupFocusKey);
+    (focus ?? search).focus({ preventScroll: true }); groupList.scrollTop = groupScroll; board.scrollTop = boardScroll;
   }
   /** 보존 상태를 표시한다. - 인수 : 없음. - 반환값 : 없음. */
   function renderPersistence(): void {
-    element<HTMLElement>(board, ".records-persistence").textContent = ({
-      checking: "Requesting browser protection from automatic storage cleanup…",
-      persistent: "Browser protection from automatic storage cleanup is enabled.",
-      "not-persistent": "Browser protection was not granted. Records can still be saved, but the browser may remove them.",
-      unsupported: "Browser protection is unavailable. Records can still be saved, but the browser may remove them.",
-      error: "Could not request browser protection. Record saving and viewing remain available.",
+    // 보존 상태는 저장량의 보조 설명에 두며 하단에 상시 문장을 늘리지 않는다.
+    const protection = ({
+      checking: "Checking browser storage protection.",
+      persistent: "Browser storage protection enabled.",
+      "not-persistent": "Browser may clear these records.",
+      unsupported: "Browser may clear these records.",
+      error: "Storage protection unavailable.",
     })[persistence];
+    count.title = meter.title = protection;
+
   }
   /** 현재 실행 UI에만 저장 상태를 반영한다. - 인수 : status : 서비스 상태. - 반환값 : 없음. */
   function onStatus(status: PracticeSaveStatus): void {
@@ -138,14 +197,12 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
     if (status.kind === "idle" || (["saved", "already-saved", "outside-top-ten"].includes(status.kind)
       && pendingCompletion?.run.runId === status.runId)) pendingCompletion = null;
     const applicable = resultDialog.open && !savedResult && resultRunId !== null && resultRunId === status.runId;
-    savePanel.hidden = !applicable;
+    savePanel.hidden = !applicable || status.kind === "declined";
     if (applicable) {
       const line = element<HTMLElement>(resultDialog, ".practice-save-status");
       line.textContent = saveMessage(status); line.dataset.error = String(retryKinds.has(status.kind) || status.kind === "invalid-result");
-      const eligible = status.kind !== "excluded" && status.kind !== "invalid-result";
-      yes.hidden = no.hidden = !eligible;
-      yes.setAttribute("aria-pressed", String(service.getSaveChoice() === true));
-      no.setAttribute("aria-pressed", String(service.getSaveChoice() === false));
+      yes.hidden = no.hidden = status.kind !== "awaiting-choice";
+      element<HTMLElement>(resultDialog, ".practice-save-help").hidden = status.kind !== "awaiting-choice";
       retry.hidden = !retryKinds.has(status.kind);
     }
     const hasPending = getState().gameMode.kind !== "off" && pendingCompletion !== null
@@ -153,7 +210,7 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
     const canRetry = hasPending && retryKinds.has(status.kind);
     retryPanel.hidden = !hasPending;
     retryButton.hidden = !canRetry;
-    boardDecline.hidden = status.kind === "excluded" || status.kind === "invalid-result";
+    boardDecline.hidden = status.kind !== "awaiting-choice";
     boardDecline.disabled = service.getSaveChoice() === false;
     element<HTMLElement>(board, ".records-retry-status").textContent = hasPending
       ? status.kind === "failed" ? "Save failed." : saveMessage(status) : "";
@@ -161,61 +218,79 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
   /** 저장 요약으로 목록 DOM을 만든다. - 인수 : records : 유효 순위. - 반환값 : 없음. */
   function renderRecords(records: PracticeRecordSummary[]): void {
     list.replaceChildren();
-    deleteChart.disabled = records.length === 0 || selected === null;
-    tell(records.length ? "" : "No saved records for this chart and scoring version.");
+    tell(records.length ? "" : "No saved records for this song.");
+    if (!records.length) return;
+    const table = document.createElement("table"); table.className = "records-table";
+    table.setAttribute("aria-label", "Top 10 scores");
+    const head = table.createTHead().insertRow();
+    const headings = ["Rank", "Date & time", "Mode / Tracks", "Score", "Pitch", "Timing", "Max combo", "Actions"];
+    for (const label of headings) {
+      const cell = document.createElement("th"); cell.scope = "col"; cell.textContent = label;
+      if (label === "Rank") { cell.setAttribute("aria-sort", "ascending"); cell.title = "Ranked by score × accuracy"; }
+      head.append(cell);
+    }
+    const body = table.createTBody();
     for (const [index, record] of records.entries()) {
-      const row = document.createElement("article"); row.className = "practice-record-row";
-      const rank = document.createElement("div"); rank.className = "record-rank"; rank.textContent = `#${index + 1}`;
-      const score = document.createElement("div");
-      const total = document.createElement("strong"); total.className = "record-score"; total.textContent = record.totalScore.toLocaleString();
-      const accuracy = document.createElement("span"); accuracy.className = "record-accuracy";
-      accuracy.textContent = `Pitch ${record.pitchAccuracyPercent.toFixed(1)}% · Timing ${record.timingAccuracyPercent === null ? "—" : `${record.timingAccuracyPercent.toFixed(1)}%`}`;
-      score.append(total, accuracy);
-      const context = document.createElement("div"); context.className = "record-context";
-      const mode = document.createElement("strong"); mode.textContent = `${record.mode[0].toUpperCase()}${record.mode.slice(1)} · v${record.judgeVersion}`;
+      const row = body.insertRow(); row.className = "practice-record-row";
+      if (record.runId === latestRunId) { row.classList.add("record-current"); row.setAttribute("aria-current", "true"); }
+      // 좁은 화면에서는 공유 머리글 대신 각 셀의 라벨을 표시한다.
+      const cells = headings.map(label => { const cell = row.insertCell(); cell.dataset.label = label; return cell; });
+      cells[0].className = "record-rank"; cells[0].textContent = String(index + 1);
+      const mode = document.createElement("span"); mode.className = "record-mode"; mode.dataset.mode = record.mode;
+      mode.textContent = `${record.mode[0].toUpperCase()}${record.mode.slice(1)}`;
       const track = document.createElement("span"); track.className = "record-tracks"; track.textContent = tracks(record);
       const date = document.createElement("time"); date.className = "record-date";
-      date.dateTime = new Date(record.completedAtMs).toISOString(); date.textContent = new Date(record.completedAtMs).toLocaleString();
-      context.append(mode, track, date);
+      const completed = new Date(record.completedAtMs); date.dateTime = completed.toISOString();
+      for (const text of localDateTime(record.completedAtMs)) {
+        const line = document.createElement("span"); line.textContent = text; date.append(line);
+      }
+      cells[1].append(date);
+      cells[2].append(mode, track);
+      cells[3].className = "record-score"; cells[3].textContent = record.totalScore.toLocaleString();
+      cells[4].textContent = `${record.pitchAccuracyPercent.toFixed(1)}%`;
+      cells[5].textContent = record.timingAccuracyPercent === null ? "—" : `${record.timingAccuracyPercent.toFixed(1)}%`;
+      cells[6].textContent = String(record.bestCombo);
       const actions = document.createElement("div"); actions.className = "practice-record-actions record-actions";
       const details = document.createElement("button"); details.type = "button"; details.className = "record-details"; details.textContent = "Details";
       details.setAttribute("aria-label", `Details for rank ${index + 1}`);
-      details.addEventListener("click", () => { void openDetails(record); });
+      details.addEventListener("click", () => { void openDetails(record, details); });
       const remove = document.createElement("button"); remove.type = "button"; remove.className = "record-delete"; remove.textContent = "Delete";
       remove.setAttribute("aria-label", `Delete rank ${index + 1}`);
-      remove.addEventListener("click", () => { void requestDeletion({ kind: "single", key: record.sequence }, record.title); });
-      actions.append(details, remove); row.append(rank, score, context, actions); list.append(row);
+      const deletionLabel = `${record.title} · ${mode.textContent} · ${tracks(record)} · ${completed.toLocaleString()} · ${record.totalScore.toLocaleString()} points`;
+      remove.addEventListener("click", () => { void requestDeletion({ kind: "single", key: record.sequence }, deletionLabel); });
+      actions.append(details, remove); cells[7].append(actions);
     }
+    list.append(table);
   }
   /** 선택 곡을 읽는다. - 인수 : pair : 곡/버전. - 반환값 : 완료 Promise. */
   async function loadGroup(pair: readonly [string, number]): Promise<number> {
     const token = ++generation; detailGeneration += 1;
-    selected = pair; list.replaceChildren(); deleteChart.disabled = true; tell("Loading records…");
+    selected = pair; showGroups(false); list.replaceChildren(); tell("Loading records…");
     const group = groups.find(value => value.chartHash === pair[0] && value.judgeVersion === pair[1]);
-    title.textContent = group ? `${group.latest.title} — ${group.latest.artist}` : "Selected chart";
-    versionNote.hidden = pair[1] === PRACTICE_JUDGE_VERSION;
+    title.textContent = group ? [group.latest.title, group.latest.artist].filter(Boolean).join(" - ") : "Selected song";
+    meta.textContent = group ? `${duration(group.latest.chartDurationMs)} · ${group.latest.chartNoteCount} notes` : "";
     try {
       const read = await service.listGroup(...pair);
       if (!active(token)) return token;
       renderCount(read.count); renderRecords(read.records);
-    } catch { if (active(token)) { count.textContent = "Record count unavailable."; tell("Could not read records. Use Refresh to try again.", true); } }
+    } catch { if (active(token)) { meter.hidden = true; count.textContent = "Record count unavailable."; tell("Could not read records. Please retry.", true); } }
     return token;
   }
   /** 현재 화면의 요약을 다시 읽는다. - 인수 : 없음. - 반환값 : 완료 Promise. */
   async function refresh(): Promise<number> {
     if (!board.open) return generation;
     const token = ++generation; detailGeneration += 1;
-    list.replaceChildren(); deleteChart.disabled = true; cleanup.hidden = true;
+    list.replaceChildren(); cleanup.hidden = true;
     count.textContent = "Loading record count…"; corruption.textContent = ""; tell("Loading records…");
-    picker.hidden = scope !== "all";
-    currentButton.setAttribute("aria-pressed", String(scope === "current")); allButton.setAttribute("aria-pressed", String(scope === "all"));
-    versionNote.hidden = true;
+    showGroups(scope === "all" && selected === null);
+    meter.hidden = true; manage.hidden = true; meta.textContent = "";
     onStatus(service.getStatus());
     try {
       if (scope === "current") {
         selected = null;
         const state = getState();
-        title.textContent = state.document.score.musicData.musicTitle || "unknown";
+        title.textContent = [state.document.score.musicData.musicTitle || "unknown", state.document.score.musicData.musicArtist].filter(Boolean).join(" - ");
+        meta.textContent = `${duration(getDurationMs())} · ${countPracticeChartNotes(state.analysis)} notes`;
         const serialized = serializePracticeChart(state.document, state.parsed);
         const read = await service.listChart(serialized, PRACTICE_JUDGE_VERSION);
         if (!active(token)) return token;
@@ -226,20 +301,19 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
         if (!active(token)) return token;
         groups = read.groups.slice().sort((a, b) => b.latest.completedAtMs - a.latest.completedAtMs || b.latest.sequence - a.latest.sequence);
         renderCount(read.count);
-        corruption.textContent = `${read.corruptedKeys.length} corrupted records excluded. ${read.unsupportedCount} unsupported records preserved.`;
-        cleanup.hidden = read.corruptedKeys.length === 0;
-        renderOptions(false);
-        if (selected && select.value) return await loadGroup(selected);
-        else { title.textContent = "Select a chart"; tell(groups.length ? "Select a chart to view its records." : "No supported records have been saved."); }
+        corruptedCount = read.corruptedKeys.length;
+        corruption.textContent = [corruptedCount ? `${corruptedCount} damaged records` : "", read.unsupportedCount ? `${read.unsupportedCount} unavailable records` : ""].filter(Boolean).join(" · ");
+        if (selected && groups.some(group => groupKey([group.chartHash, group.judgeVersion]) === groupKey(selected!))) return await loadGroup(selected);
+        selected = null; renderGroups();
       }
     } catch {
-      if (active(token)) { selected = null; count.textContent = "Record count unavailable.";
-        tell(scope === "current" ? "Could not identify or read this chart. Refresh, or use All records to view other charts." : "Could not read records. Use Refresh to try again.", true); }
+      if (active(token)) { selected = null; meter.hidden = true; count.textContent = "Record count unavailable.";
+        tell(scope === "current" ? "Could not identify or read this chart. Retry, or use All records to view other charts." : "Could not read records. Please retry.", true); }
     }
     return token;
   }
-  /** 저장 당시 결과를 기존 결과창으로 표시한다. - 인수 : record : 선택 요약. - 반환값 : 완료 Promise. */
-  async function openDetails(record: PracticeRecordSummary): Promise<void> {
+  /** 저장 당시 결과를 표시한다. - 인수 : record : 선택 요약. - 인수 : trigger : 복귀할 버튼. - 반환값 : 완료 Promise. */
+  async function openDetails(record: PracticeRecordSummary, trigger: HTMLButtonElement): Promise<void> {
     if (mutation) return;
     const token = generation, detailToken = ++detailGeneration;
     tell("Loading saved result…");
@@ -251,10 +325,12 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
           : "This saved result is missing or damaged and cannot be opened. Valid summary records remain ranked.", true);
         return;
       }
-      resultRunId = null; savedResult = true;
+      resultRunId = null; savedResult = true; detailTrigger = trigger;
       openPracticeResultDialog(dom, read.result);
       element<HTMLElement>(resultDialog, "h2").textContent = "Saved Result";
-      savePanel.hidden = true; resultLink.textContent = "Back to leaderboard";
+      savePanel.hidden = true; resultLink.hidden = true;
+      resultClose.textContent = "×"; resultClose.title = "Close";
+      resultClose.classList.add("records-close-icon");
       tell("");
     } catch { if (active(token) && detailToken === detailGeneration) tell("Could not read this result. Try Details again; no record has been changed.", true); }
   }
@@ -262,7 +338,7 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
   function confirmDeletion(ticket: PracticeDeletion, label: string): Promise<boolean> {
     element<HTMLElement>(confirm, ".records-delete-description").textContent = ticket.kind === "corrupted"
       ? `Delete ${ticket.keys.length} corrupted records and their details? Unsupported records will be kept.`
-      : `Delete ${ticket.keys.length} record${ticket.keys.length === 1 ? "" : "s"} for “${label}”${ticket.kind === "chart" ? ` (scoring v${ticket.chart![1]})` : ""}?`;
+      : `Delete ${ticket.keys.length} record${ticket.keys.length === 1 ? "" : "s"} for “${label}”?`;
     confirm.returnValue = "cancel";
     return new Promise(resolve => { confirm.addEventListener("close", () => resolve(confirm.returnValue === "delete"), { once: true }); confirm.showModal(); });
   }
@@ -281,12 +357,15 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
       if (!active(token)) return;
       const refreshed = await refresh();
       if (active(refreshed)) tell(outcome === "deleted" ? "Records deleted." : "The records changed. Review the updated list and confirm deletion again.");
-    } catch { if (active(token)) tell("Could not delete records. No partial deletion was committed. Refresh and try again.", true); }
+    } catch { if (active(token)) tell("Could not delete records. No partial deletion was committed. Please retry.", true); }
     finally { mutation = false; }
   }
   /** 리더보드를 연다. - 인수 : 없음. - 반환값 : 없음. 최초 열기에 보존을 한 번 요청. */
   function openBoard(): void {
     if (dom.practiceRecordsButton.disabled) return;
+    if (savedResult && board.open) { resultDialog.close(); return; }
+    scope = "current"; selected = null;
+    board.dataset.mode = getState().practiceJudgeMode;
     if (resultDialog.open) resultDialog.close();
     if (!board.open) board.showModal();
     renderPersistence();
@@ -301,14 +380,12 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
   element<HTMLButtonElement>(board, ".records-close").addEventListener("click", () => board.close());
   element<HTMLButtonElement>(board, ".records-refresh").addEventListener("click", () => { void refresh(); });
   currentButton.addEventListener("click", () => { scope = "current"; selected = null; void refresh(); });
-  allButton.addEventListener("click", () => { scope = "all"; selected = null; void refresh(); });
-  search.addEventListener("input", () => renderOptions());
-  select.addEventListener("change", () => {
-    const group = groups.find(value => groupKey([value.chartHash, value.judgeVersion]) === select.value);
-    if (group) void loadGroup([group.chartHash, group.judgeVersion]);
-    else { generation += 1; detailGeneration += 1; selected = null; list.replaceChildren(); deleteChart.disabled = true; tell("Select a chart to view its records."); }
+  allButton.addEventListener("click", () => {
+    if (scope === "all" && selected) returnToGroups();
+    else { scope = "all"; selected = null; void refresh(); }
   });
-  deleteChart.addEventListener("click", () => { if (selected) void requestDeletion({ kind: "chart", chart: selected }, title.textContent ?? "Selected chart"); });
+  search.addEventListener("input", () => { groupScroll = 0; renderGroups(); });
+  manage.addEventListener("click", () => { scope = "all"; selected = null; void refresh(); });
   cleanup.addEventListener("click", () => { void requestDeletion({ kind: "corrupted" }, ""); });
   yes.addEventListener("click", () => { if (resultRunId && service.setSaveChoice(true, resultRunId)) onStatus(service.getStatus()); });
   no.addEventListener("click", () => { if (resultRunId && service.setSaveChoice(false, resultRunId)) onStatus(service.getStatus()); });
@@ -320,6 +397,7 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
     board.close();
     openPracticeResultDialog(dom, completion.result);
     resultLink.textContent = "Leaderboard";
+    resultLink.hidden = false; resultClose.textContent = resultCloseLabel; resultClose.classList.remove("records-close-icon");
     onStatus(service.getStatus());
   });
   boardDecline.addEventListener("click", () => {
@@ -337,12 +415,19 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
     if (confirm.open) confirm.close("cancel");
     if (savedResult && resultDialog.open) resultDialog.close();
   });
-  resultDialog.addEventListener("close", () => { if (!resultDialog.open) { resultRunId = null; savedResult = false; savePanel.hidden = true; } });
+  resultDialog.addEventListener("close", () => {
+    if (resultDialog.open) return;
+    if (savedResult && board.open && detailTrigger?.isConnected) detailTrigger.focus({ preventScroll: true });
+    resultLink.hidden = false; resultClose.textContent = resultCloseLabel; resultClose.removeAttribute("title");
+    resultClose.classList.remove("records-close-icon");
+    detailTrigger = null; resultRunId = null; savedResult = false; savePanel.hidden = true;
+  });
   return {
     /** 새 실행 결과의 표시 문맥을 설정한다. - 인수 : completion : 완료 결과. - 반환값 : 없음. */
     showCompletion(completion) {
-      pendingCompletion = completion;
+      pendingCompletion = completion; latestRunId = completion.run.runId;
       resultRunId = completion.run.runId; savedResult = false; resultLink.textContent = "Leaderboard";
+      resultLink.hidden = false; resultClose.textContent = resultCloseLabel; resultClose.classList.remove("records-close-icon");
     },
     onStatus,
     /** 같은 창에서 저장하면 열린 목록을 갱신한다. - 인수 : 없음. - 반환값 : 없음. */
@@ -352,12 +437,12 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
       element<HTMLElement>(board, ".records-db-notice").textContent = ({
         blocked: "Record access is waiting for another tab. Close other tabs using this site.",
         versionchange: "Record storage changed in another tab. Refresh this page if record access fails.",
-        closed: "The browser closed record storage. Use Refresh to try again.",
+        closed: "The browser closed record storage. Please retry.",
       })[notice];
     },
     /** 악보 변경으로 이전 응답과 확인을 무효화한다. - 인수 : 없음. - 반환값 : 없음. */
     chartChanged() {
-      pendingCompletion = null;
+      pendingCompletion = null; latestRunId = null; detailTrigger = null;
       generation += 1; detailGeneration += 1; resultRunId = null; savePanel.hidden = true;
       if (confirm.open) confirm.close("cancel");
       if (resultDialog.open) resultDialog.close();

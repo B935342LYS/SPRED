@@ -124,7 +124,8 @@ async function boot(): Promise<void> {
     recordsUi?.showCompletion(completion);
   }, { db: practiceRecordDb, limit: PRACTICE_RECORD_LIMIT, onStatus: status => recordsUi?.onStatus(status),
     onRecordsChanged: () => recordsUi?.onRecordsChanged() });
-  recordsUi = bindPracticeRecords(dom, practiceRecords, () => state);
+  recordsUi = bindPracticeRecords(dom, practiceRecords, () => state,
+    () => playbackRuntime ? playbackRuntime.timeMapper.getDurationSeconds() * 1000 : 0);
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) gameHitEffect.clear(true);
     else { gameHitEffect.dispose(); practiceRecordDb.close(); }

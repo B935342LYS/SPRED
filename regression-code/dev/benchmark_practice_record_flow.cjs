@@ -57,8 +57,8 @@ async function main(){
  const wait=async predicate=>{for(let i=0;i<300;i++){if(predicate())return;await tick()}throw Error('UI timeout')};
  await wait(()=>!document.querySelector('.records-count').textContent.includes('Loading'));
  const allUiMs=await measure(async()=>{document.querySelector('.records-all').click();await wait(()=>!document.querySelector('.records-count').textContent.includes('Loading'));document.querySelector('#practice-records').getBoundingClientRect()});
- const select=document.querySelector('.records-chart-select');
- const groupUiMs=await measure(async()=>{select.value=select.options[1].value;select.dispatchEvent(new Event('change'));await wait(()=>document.querySelectorAll('.practice-record-row').length===10);document.querySelector('#practice-records').getBoundingClientRect()});
+ // 새 UI에서는 곡 목록으로 복귀한 뒤 첫 곡을 선택한다. 이전 드롭다운 측정과 표시 비용이 다르다.
+ const groupUiMs=await measure(async()=>{if(document.querySelector('.records-all').getAttribute('aria-pressed')!=='true')document.querySelector('.records-all').click();document.querySelector('.records-group-open').click();await wait(()=>document.querySelectorAll('.practice-record-row').length===10);document.querySelector('#practice-records').getBoundingClientRect()});
  const detailsUiMs=await measure(async()=>{document.querySelector('.record-details').click();await wait(()=>document.querySelector('#practice-result').open);document.querySelector('#practice-result').getBoundingClientRect();document.querySelector('.practice-result-close-button').click();await wait(()=>document.querySelectorAll('.practice-graph').length===0)});
  window.__benchCycle=async()=>{document.querySelector('.record-details').click();await wait(()=>document.querySelector('#practice-result').open);document.querySelector('.practice-result-close-button').click();await wait(()=>document.querySelectorAll('.practice-graph').length===0)};
  return {replacementMs,rollbackMs,corruptReadMs,physical,allUiMs,groupUiMs,detailsUiMs};

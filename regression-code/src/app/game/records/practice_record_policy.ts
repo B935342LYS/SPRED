@@ -21,14 +21,24 @@ export function countPracticeChartNotes(analysis: AnalysisResult): number {
   return count;
 }
 
+/** 순위 비교에 사용하는 저장 요약 필드. 아직 삽입하지 않은 후보는 순번을 생략한다. */
+type RankingFields = Pick<PracticeRecordSummary, "totalScore" | "pitchAccuracyPercent" | "timingAccuracyPercent" | "mode" | "completedAtMs"> & { sequence?: number };
+
+/** 정확도 보정 순위값을 계산한다. - 인수 : record : 저장된 확정 점수·정확도. - 반환값 : 표시 점수를 바꾸지 않는 순위값. */
+export function getPracticeRecordRankValue(record: RankingFields): number {
+  const timing = record.mode === "easy" || record.timingAccuracyPercent === null ? 1 : record.timingAccuracyPercent / 100;
+  return record.totalScore * (record.pitchAccuracyPercent / 100) * timing;
+}
 /**
- * 유효 요약을 총점·완료 시각·저장 순번 내림차순으로 비교한다.
+ * 순위값·총점·완료 시각·저장 순번 내림차순으로 비교한다.
  * - 인수 : left : 유효 요약
  * - 인수 : right : 유효 요약
- * - 반환값 : 정렬 비교값. 정확도는 동점 기준에 포함하지 않음
+ * - 반환값 : 정렬 비교값. 신규 후보는 같은 값의 기존 기록보다 최신으로 취급
  */
-export function comparePracticeRecords(left: PracticeRecordSummary, right: PracticeRecordSummary): number {
-  return right.totalScore - left.totalScore || right.completedAtMs - left.completedAtMs || right.sequence - left.sequence;
+export function comparePracticeRecords(left: RankingFields, right: RankingFields): number {
+  return getPracticeRecordRankValue(right) - getPracticeRecordRankValue(left)
+    || right.totalScore - left.totalScore || right.completedAtMs - left.completedAtMs
+    || (right.sequence ?? Infinity) - (left.sequence ?? Infinity);
 }
 
 /**
@@ -68,9 +78,8 @@ export function planPracticeRecordSave(
   }
   const next = candidate.summary;
   const ranked = rankPracticeRecords(rows, next.chartHash, next.judgeVersion);
-  // 새 순번은 기존보다 크므로 점수와 시각이 같은 기존 행보다 앞에 넣는다.
-  const rank = 1 + ranked.filter(row => row.totalScore > next.totalScore ||
-    (row.totalScore === next.totalScore && row.completedAtMs > next.completedAtMs)).length;
+  // 표시와 저장/교체에 같은 비교 함수를 사용한다. 새 순번은 동률 기존 행보다 크다.
+  const rank = 1 + ranked.filter(row => comparePracticeRecords(row, next) < 0).length;
   if (rank > 10) return { kind: "outside-top-ten" };
   if (ranked.length === 10) return { kind: "insert", rank, replaceSequence: ranked[9].sequence };
   if (totalCount >= limit) return { kind: "capacity-reached" };

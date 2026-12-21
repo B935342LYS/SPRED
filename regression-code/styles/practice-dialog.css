@@ -48,6 +48,13 @@
   margin: 0;
 }
 
+.practice-result-dialog { --result-ink: #14734a; --result-tint: #e8f5ed; }
+.practice-result-dialog[data-mode="easy"] { --result-ink: #1d4ed8; --result-tint: #eaf1ff; }
+.practice-result-dialog[data-mode="pro"] { --result-ink: #b91c1c; --result-tint: #fdecec; }
+.practice-result-dialog .result-mode { color: var(--result-ink); }
+.practice-result-dialog .practice-result-grid span:has(.result-score) { background: var(--result-tint); }
+.practice-result-dialog .result-score { color: var(--result-ink); }
+
 .practice-result-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

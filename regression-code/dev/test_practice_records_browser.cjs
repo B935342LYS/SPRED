@@ -190,7 +190,7 @@ async function main() {
           check(owner.completeRun(run, 'targets-complete', 2468, result), 'complete run'); return run;
         };
         const run = complete(service);
-        equal(service.getStatus().kind, 'awaiting-choice', 'display and choice before hash');
+        equal(service.getStatus().kind, 'checking', 'result displays before identity lookup');
         equal(completions.length, 1, 'immediate result');
         equal((await serviceDb.query()).count, 0, 'no write before consent');
         service.setSaveChoice(true, run.runId); service.setSaveChoice(true, run.runId);
@@ -231,12 +231,11 @@ async function main() {
           hashInputs.push(text); if (++hashCalls === 1) throw new Error('injected hash failure'); return hash;
         } });
         const retryRun = complete(retryOwner);
-        await delay(); equal(retryOwner.getStatus().kind, 'awaiting-choice', 'hash failure does not block consent');
-        retryOwner.setSaveChoice(true, retryRun.runId); await until(() => retryOwner.getStatus().kind === 'failed');
+        await until(() => retryOwner.getStatus().kind === 'check-failed');
         equal(hashCalls, 1, 'no implicit hash retry');
         retryOwner.prepareRun(input, () => 'other input'); retryOwner.discardRun();
         check(await retryOwner.retry(), 'cancelled preparation keeps retry');
-        equal(retryOwner.getStatus().kind, 'saved', 'retry saved');
+        await until(() => retryOwner.getStatus().kind === 'saved');
         equal(hashInputs.at(-1), serialized, 'retry uses original serialized chart');
         const retried = (await serviceDb.query()).rows.find(row => row.value.runId === retryRun.runId);
         equal(retried.value.completedAtMs, 2468, 'retry retains completedAt');
@@ -268,6 +267,60 @@ async function main() {
         service.prepareRun({ ...input, isRangePractice: true }, () => { captureCalls++; return serialized; });
         service.prepareRun({ ...input, startSeconds: 1 }, () => { captureCalls++; return serialized; });
         equal(captureCalls, 0, 'range/mid-start skip identity');
+
+        // 별도 설정 없이 버전 독립 존재 조회, 전부 삭제 후 재질문, 지연 응답 수명을 확인한다.
+        const lookupDb = makeDb('lookup');
+        equal(await lookupDb.hasChart(hash), false, 'new chart has no records');
+        const legacy = candidate(1);
+        const oldVersion = { ...legacy, summary: { ...legacy.summary, judgeVersion: 2 } };
+        await lookupDb.save(saveInput(oldVersion));
+        equal(await lookupDb.hasChart(hash), true, 'existing judge version counts');
+        equal(await lookupDb.hasChart('f'.repeat(64)), false, 'another hash is not consent');
+        const rankDb = makeDb('weighted-rank');
+        for (let i = 0; i < 10; i++) {
+          const base = candidate(100 + i);
+          await rankDb.save(saveInput({ ...base, summary: { ...base.summary, pitchAccuracyPercent: 100 - i * 5, timingAccuracyPercent: 100 } }));
+        }
+        const weightedBase = candidate(104);
+        const weightedResult = await rankDb.save(saveInput({ ...weightedBase, summary: { ...weightedBase.summary, pitchAccuracyPercent: 98, timingAccuracyPercent: 98 } }, 10));
+        equal(weightedResult.result.rank, 2, 'DB ranks by score times accuracy');
+        equal(weightedResult.result.replaceSequence, 10, 'replace weighted last place, not lowest raw score');
+        const rankReader = createPracticeRecordService(() => {}, { db: rankDb, limit: 10 });
+        equal((await rankReader.listGroup(hash, 1)).records[1].runId, weightedBase.summary.runId, 'DB decision and display order agree');
+        equal((await rankDb.query()).count, 10, 'weighted replacement preserves capacity');
+        const lookupEvents = [];
+        const lookupOwner = createPracticeRecordService(() => {}, { db: lookupDb, limit: 100, onStatus: value => lookupEvents.push(value.kind) });
+        complete(lookupOwner); await until(() => lookupOwner.getStatus().kind === 'saved');
+        check(!lookupEvents.includes('awaiting-choice'), 'existing chart auto saves without question');
+        const removeCurrent = await lookupOwner.prepareDeletion({ kind: 'chart', chart: [hash, 1] });
+        await lookupOwner.deleteRecords(removeCurrent);
+        equal(await lookupDb.hasChart(hash), true, 'another version still retains chart');
+        const removeOld = await lookupOwner.prepareDeletion({ kind: 'chart', chart: [hash, 2] });
+        await lookupOwner.deleteRecords(removeOld);
+        equal(await lookupDb.hasChart(hash), false, 'all chart records deleted');
+        const resetRun = complete(lookupOwner); await until(() => lookupOwner.getStatus().kind === 'awaiting-choice');
+        lookupOwner.setSaveChoice(false, resetRun.runId);
+        complete(lookupOwner); await until(() => lookupOwner.getStatus().kind === 'declined');
+        const reloadedOwner = createPracticeRecordService(() => {}, { db: lookupDb, limit: 100 });
+        complete(reloadedOwner); await until(() => reloadedOwner.getStatus().kind === 'awaiting-choice');
+        let lookupFails = true;
+        const queryFailure = createPracticeRecordService(() => {}, { db: { ...lookupDb, hasChart: async value => {
+          if (lookupFails) { lookupFails = false; throw new Error('injected lookup failure'); }
+          return lookupDb.hasChart(value);
+        } }, limit: 100 });
+        complete(queryFailure); await until(() => queryFailure.getStatus().kind === 'check-failed');
+        equal((await lookupDb.query()).count, 0, 'lookup error never grants consent');
+        await queryFailure.retry(); equal(queryFailure.getStatus().kind, 'awaiting-choice', 'retry lookup before permission');
+        for (const end of ['leavePractice', 'chartChanged', 'new-start']) {
+          const lookupGate = deferred(); let entered = false;
+          const lateLookup = createPracticeRecordService(() => {}, { db: { ...lookupDb, hasChart: async () => { entered = true; await lookupGate.promise; return true; } }, limit: 100 });
+          complete(lateLookup); await until(() => entered);
+          if (end === 'new-start') { const run = lateLookup.prepareRun(input, () => serialized); lateLookup.confirmStart(run, 0); }
+          else lateLookup[end]();
+          lookupGate.resolve(); await delay();
+          equal(lateLookup.getStatus().kind, 'idle', `${end}: stale lookup stays idle`);
+          equal((await lookupDb.query()).count, 0, `${end}: stale lookup cannot auto save`);
+        }
 
         // versionchange 연결 해제와 다른 연결로 인한 blocked를 실제 upgrade로 확인한다.
         const notices = [];

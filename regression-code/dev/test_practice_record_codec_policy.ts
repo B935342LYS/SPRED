@@ -4,7 +4,7 @@ import { buildPracticeResult, createPracticeStartConditions } from "../src/app/g
 import { createEmptyGameScoreSummary } from "../src/app/game/game_types";
 import { createPracticeGraphDisplayCollector } from "./practice_graph_test_helpers";
 import { createPracticeRecordCandidate, isPracticeResultRecordable, readPracticeRecordSummary, restorePracticeRecord } from "../src/app/game/records/practice_record_codec";
-import { rankPracticeRecords, planPracticeRecordSave, collectPracticeRecordGroups, getPracticeRecordDeletionKeys, canCleanupPracticeRecord } from "../src/app/game/records/practice_record_policy";
+import { rankPracticeRecords, planPracticeRecordSave, collectPracticeRecordGroups, getPracticeRecordDeletionKeys, canCleanupPracticeRecord, getPracticeRecordRankValue, comparePracticeRecords } from "../src/app/game/records/practice_record_policy";
 import type { PracticeCompletion, PracticeRecordCandidate, PracticeRecordRow, PracticeRecordSummary } from "../src/app/game/records/practice_record_types";
 
 const start = createPracticeStartConditions({ title: "Song A", artist: "Artist A", mode: "standard",
@@ -158,6 +158,24 @@ assert.throws(() => planPracticeRecordSave(candidate, null, [], 0, 0), /capacity
 const ties = [row(1, { totalScore: 50, completedAtMs: 100, pitchAccuracyPercent: 100 }),
   row(2, { totalScore: 50, completedAtMs: 100, pitchAccuracyPercent: 0 }), row(3, { totalScore: 50, completedAtMs: 101 })];
 assert.deepEqual(rankPracticeRecords(ties, hash, 1).map(value => value.sequence), [3, 2, 1]);
+// 정확도 보정으로 역전되는 사례와 같은 기준의 실제 Top 10 교체를 확인한다.
+const accuracyRows = [
+  row(31, { totalScore: 100, pitchAccuracyPercent: 100, timingAccuracyPercent: 100 }),
+  row(32, { totalScore: 104, pitchAccuracyPercent: 98, timingAccuracyPercent: 98 }),
+  row(33, { totalScore: 105, pitchAccuracyPercent: 98, timingAccuracyPercent: 98 }),
+];
+assert.deepEqual(rankPracticeRecords(accuracyRows, hash, 1).map(value => value.sequence), [33, 31, 32]);
+assert.equal(getPracticeRecordRankValue(summary(row(34, { mode: "easy", totalScore: 80, pitchAccuracyPercent: 100, timingAccuracyPercent: null }))), 80, "do not apply Easy multiplier twice");
+assert.equal(getPracticeRecordRankValue(summary(row(35, { totalScore: 100, pitchAccuracyPercent: 98, timingAccuracyPercent: null }))), 98, "unmeasured timing is neutral");
+assert.equal(getPracticeRecordRankValue(summary(row(36, { totalScore: 100, pitchAccuracyPercent: 100, timingAccuracyPercent: 0 }))), 0);
+assert.equal(getPracticeRecordRankValue(summary(row(37, { totalScore: 100, pitchAccuracyPercent: 0, timingAccuracyPercent: 100 }))), 0);
+assert.ok(comparePracticeRecords(summary(row(38, { totalScore: 200, pitchAccuracyPercent: 50, timingAccuracyPercent: 100 })),
+  summary(row(39, { totalScore: 100, pitchAccuracyPercent: 100, timingAccuracyPercent: 100 }))) < 0, "Score breaks equal rank value");
+const weighted = Array.from({ length: 10 }, (_, i) => row(i + 1, { totalScore: 100 + i, pitchAccuracyPercent: 100 - i * 5, timingAccuracyPercent: 100 }));
+const weightedNext = next({ totalScore: 104, pitchAccuracyPercent: 98, timingAccuracyPercent: 98 });
+assert.deepEqual(planPracticeRecordSave(weightedNext, null, weighted, 100, 100), { kind: "insert", rank: 2, replaceSequence: 10 });
+const weightedDisplay = rankPracticeRecords([...weighted.slice(0, 9), { key: 11, value: { ...weightedNext.summary, sequence: 11 } }], hash, 1);
+assert.equal(weightedDisplay[1].sequence, 11, "committed display agrees with planned rank");
 const groups = collectPracticeRecordGroups([...mixedRows, row(24, { title: "Latest low score", totalScore: 1, completedAtMs: 999 })]);
 assert.equal(groups.groups.length, 3);
 assert.equal(groups.groups.find(group => group.judgeVersion === 1 && group.chartHash === hash)?.latest.title, "Latest low score");

@@ -10,7 +10,7 @@ import type { PracticeCompletion, PracticeCompletionReason, PracticeRun, Practic
 /** 화면에 전달할 작은 상태. 결과/그래프와 DB 연결을 담지 않는다. */
 export type PracticeSaveStatus = Readonly<{
   runId: string | null;
-  kind: "idle" | "excluded" | "invalid-result" | "awaiting-choice" | "declined" | "saving" | "saved" | "failed" | Exclude<PracticeSavePlan["kind"], "insert">;
+  kind: "idle" | "excluded" | "invalid-result" | "checking" | "check-failed" | "awaiting-choice" | "declined" | "saving" | "saved" | "failed" | Exclude<PracticeSavePlan["kind"], "insert">;
   sequence?: number;
   rank?: number;
   error?: unknown;
@@ -97,6 +97,26 @@ export function createPracticeRecordService(onCompleted: (completion: PracticeCo
       identity.hash = hash; identity.serialized = null; identity.error = null;
     }, error => { identity.error = error; }).finally(() => { identity.pending = null; });
     return identity.pending;
+  }
+  /** 기존 기록을 확인한 뒤 자동 저장 또는 최초 질문으로 전환한다. - 인수 : work : 완료 결과. - 인수 : retryHash : 실패한 식별 재시도 여부. - 반환값 : 확인 완료 Promise. */
+  async function checkChart(work: Work, retryHash = false): Promise<void> {
+    publish(work, { kind: "checking", runId: work.completion.run.runId });
+    try {
+      if (retryHash) await beginHash(work.identity);
+      else await work.identity.pending;
+      if (recent !== work || work.epoch !== epoch || work.chart !== chart || work.accepted || work.cancelled) return;
+      if (!work.identity.hash) throw work.identity.error ?? new Error("Practice chart identity is unavailable.");
+      const exists = await db().hasChart(work.identity.hash);
+      // 승인 전 조회는 모드 종료·새 실행·악보 변경 뒤에 저장을 시작하지 않는다.
+      if (recent !== work || work.epoch !== epoch || work.chart !== chart || work.accepted || work.cancelled) return;
+      if (exists) { choice = true; void save(work); }
+      else {
+        if (choice !== false) choice = null;
+        publish(work, { kind: choice === false ? "declined" : "awaiting-choice", runId: work.completion.run.runId });
+      }
+    } catch (error) {
+      publish(work, { kind: "check-failed", runId: work.completion.run.runId, error });
+    }
   }
   /**
    * 승인한 한 실행의 저장을 수행한다. 재시도도 같은 실행 정보와 입력을 쓴다.
@@ -198,9 +218,7 @@ export function createPracticeRecordService(onCompleted: (completion: PracticeCo
       const work: Work = { completion, identity: execution.identity, chart: execution.chart, epoch,
         cancelled: false, txStarted: false, accepted: false, inFlight: null };
       recent = work;
-      if (choice === false) publish(work, { kind: "declined", runId: run.runId });
-      else if (choice === true) void save(work);
-      else publish(work, { kind: "awaiting-choice", runId: run.runId });
+      void checkChart(work);
       return true;
     },
     /** 현재 상태를 읽는다. - 인수 : 없음. - 반환값 : 작은 불변 상태. */
@@ -230,6 +248,7 @@ export function createPracticeRecordService(onCompleted: (completion: PracticeCo
     /** 최근 미저장 한 건을 재시도한다. - 인수 : 없음. - 반환값 : 요청을 시작했는지. */
     async retry() {
       const work = recent;
+      if (work && status.kind === "check-failed") { await checkChart(work, true); return true; }
       if (!work || !work.accepted || work.inFlight || work.cancelled || choice !== true) return false;
       await save(work, true);
       return true;
