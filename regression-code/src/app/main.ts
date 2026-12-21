@@ -1,4 +1,4 @@
-import { PRACTICE_RECORD_LIMIT } from "./game/records/practice_record_limits";
+import { PRACTICE_RECORD_LIMIT } from "./game/records/practice_record_policy";
 /**
  * 브라우저 앱 진입점이다.
  * sample RuntimeDocument를 로드하고 DOM event를 app 상태 갱신 흐름에 연결한다.

@@ -464,6 +464,15 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-22 기록 상수 모듈 통합
+
+- 전체 상한 1000건과 경고 기준 950건을 `practice_record_policy.ts`로 옮기고 main/UI 참조를 갱신했다. 상수 전용 `practice_record_limits.ts`는 제거했다. 동작·수치는 유지하며 타입 검사를 포함한 `build`를 통과했다.
+
+### 2026-12-22 records 모듈 가독성 정리
+
+- `regression-code/src/app/game/records/`의 7개 모듈에서 한 줄에 모인 문장·객체 필드·긴 조건을 나누고 함수 JSDoc의 설명·인수·반환값을 여러 줄로 정리했다. 저장 수명, 검증·복원, 순위·삭제 정책, 악보 식별, 화면 구성의 의미 단위마다 빈 줄과 한국어 블록 주석을 보강했다.
+- 작업 직전 사본과 TypeScript 구문 트리를 비교해 코드 구조·값이 동일함을 확인했다. 타입 검사 포함 `build`, `test:practice-records`, `test:practice-records-browser`, `test:practice-records-ui`, `git diff --check`를 통과했고 빌드된 JS 자산 해시도 정리 전과 같다. 기능·저장 형식·UI 동작 변경은 없으며 커밋·배포는 하지 않았다.
+
 ### 2026-12-22 빈 활성 트랙 제외·All records Current 표시
 
 - 신규 연주 시작 시 분석된 NoteEvent가 있는 활성 트랙만 결과/기록 스냅샷에 고정한다. 쉼표만 있거나 빈 트랙은 제외하고, 전부 Miss여도 음표가 있으면 포함한다. 토글·판정·그래프·악보 식별은 유지하며 과거 기록을 현재 악보로 보정하지 않는다.
@@ -499,7 +508,7 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ### 2026-12-22 Practice 기록 저장 5단계 완료 — 새 대화 재개 지점
 
-- **현재 상태:** 사용자 승인으로 전체 상한 1000건·900건 사전 안내를 확정하고 로컬 제품 저장을 활성화했다. `main.ts`의 `limit:null`은 `PRACTICE_RECORD_LIMIT`로 교체했다. `game/records/practice_record_limits.ts`가 main/UI의 공용 수치를 제공한다. 상한에서도 같은 곡 Top 10 교체를 허용하며 별도 곡 목록 캐시는 도입하지 않는다.
+- **현재 상태:** 사용자 승인으로 전체 상한 1000건·900건 사전 안내를 확정하고 로컬 제품 저장을 활성화했다. `main.ts`의 `limit:null`은 `PRACTICE_RECORD_LIMIT`로 교체했다. `game/records/practice_record_policy.ts`가 main/UI의 공용 수치를 제공한다. 상한에서도 같은 곡 Top 10 교체를 허용하며 별도 곡 목록 캐시는 도입하지 않는다.
 - **UI/매뉴얼:** 건수는 리더보드 하단에 `현재 / 1000`으로 표시하고 900/1000 경계 안내를 추가했다. 결과창 두 열 배치·Difficulty·짧은 저장 문구·미저장 결과 복귀 ↶·Retry/Don't Save는 유지한다. 한영 매뉴얼의 저장 미지원 문장을 제거하고 저장 자격·선택 수명·리더보드·삭제·보존 한계를 설명했다.
 - **검증:** `test:practice-records`, `test:practice-records-browser`, `test:practice-records-ui`, `test:practice-start-browser`, `test:practice-graph-browser`, `build` 통과. UI 검사는 고유 시험 DB에서 제품 상한 설정 그대로 저장을 확인하며 899/900/1000 표시 경계는 조회 건수만 주입했다. 실제 사용자 DB를 시험용으로 채우거나 삭제하지 않았다.
 - **재개 순서:** 이 항목 → `3.20` 최신 상태/정책 → `3.20.1` 실측 보고서를 읽는다. 앞 단계나 상한 미확정/저장 불가 분석을 다시 현재 상태로 취급하지 않는다. 주요 실측은 완료됐고 일반 기준은 3/5/10분, 장시간은 예외다. 타 브라우저·실기기·실 디스크 부족은 미검증 범위로 남긴다.

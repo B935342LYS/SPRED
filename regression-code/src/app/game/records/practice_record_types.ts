@@ -5,8 +5,10 @@ import type { PracticeResult, PracticeStartConditions } from "../result/practice
 export type PracticeRun = Readonly<{
   runId: string;
   conditions: PracticeStartConditions;
+  // 실제 최초 재생 위치(초). 0부터 시작한 전체 연주만 저장 후보가 된다.
   startSeconds: number;
   isRangePractice: boolean;
+  // 선택 구간 길이가 아닌 전체 악보 길이(ms).
   chartDurationMs: number;
   // 구간/중간 시작은 저장 대상이 아니므로 전체 음표 순회를 생략한다.
   chartNoteCount: number | null;
@@ -35,23 +37,25 @@ export const PRACTICE_RECORD_SCHEMA_VERSION = 1;
 /** 순위/검색만으로 읽을 요약. 점수·정확도는 PracticeResult의 확정값이다. */
 export type PracticeRecordSummary = Readonly<Omit<PracticeResult,
   "pitchCounts" | "timingCounts" | "effectCounts" | "effectBonusScore" | "graph"> & {
-  recordSchemaVersion: typeof PRACTICE_RECORD_SCHEMA_VERSION;
-  sequence: number;
-  runId: string;
-  chartHash: string;
-  completedAtMs: number;
-  chartDurationMs: number;
-  chartNoteCount: number;
-  titleTruncated: boolean;
-  artistTruncated: boolean;
-}>;
+    recordSchemaVersion: typeof PRACTICE_RECORD_SCHEMA_VERSION;
+  // IndexedDB가 부여한 실제 주키. 표시 순위와는 별개다.
+    sequence: number;
+    runId: string;
+    chartHash: string;
+  // 그래프 계산 전에 고정한 완료 시각(Unix epoch ms).
+    completedAtMs: number;
+    chartDurationMs: number;
+    chartNoteCount: number;
+    titleTruncated: boolean;
+    artistTruncated: boolean;
+  }>;
 
 /** 선택한 한 건의 상세. 그래프는 기존 포맷과 TypedArray를 그대로 사용한다. */
 export type PracticeRecordDetail = Readonly<Pick<PracticeResult,
   "pitchCounts" | "timingCounts" | "effectCounts" | "effectBonusScore" | "graph"> & {
-  recordSchemaVersion: typeof PRACTICE_RECORD_SCHEMA_VERSION;
-  sequence: number;
-}>;
+    recordSchemaVersion: typeof PRACTICE_RECORD_SCHEMA_VERSION;
+    sequence: number;
+  }>;
 
 /** DB가 자동 순번을 부여하기 전의 검증된 후보. */
 export type PracticeRecordCandidate = Readonly<{
