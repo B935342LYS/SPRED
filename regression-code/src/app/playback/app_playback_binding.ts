@@ -52,7 +52,10 @@ import {
   showGameJudgeOverlay,
 } from "../game/game_judge_overlay";
 import { syncGameModeUi } from "../game/game_ui";
-import { openPracticeResultDialog } from "../game/result/practice_result_ui";
+import type { PracticeRecordService } from "../game/records/practice_record_service";
+import type { PracticeCompletionReason, PracticeRun } from "../game/records/practice_record_types";
+import { countPracticeChartNotes } from "../game/records/practice_record_policy";
+import { serializePracticeChart } from "../game/records/practice_record_identity";
 import { createPracticeStartConditions, buildPracticeResult } from "../game/result/practice_result_builder";
 import type { PracticeStartConditions } from "../game/result/practice_result_types";
 import { saveGameDisplayOffsetMsToLocalStorage } from "../../infra/game_preferences";
@@ -73,6 +76,7 @@ import {
 
 /** playback binding이 app 상태와 runtime을 조회하기 위한 session 입력. */
 export type PlaybackBindingSession = {
+  practiceRecords: PracticeRecordService;
   gameHitEffect: GameHitEffectController;
   getState(): AppState;
   setState(nextState: AppState): void;
@@ -109,6 +113,7 @@ export function bindPlaybackControls(
   let practiceStart: PracticeStartConditions | null = null;
   let practiceStartSeconds: number | null = null;
   let practicePlaybackStarted = false;
+  let practiceRun: PracticeRun | null = null;
   const inputHistory = createGameInputHistory();
   let consumedTimingOnsetIds = new Set<number>();
   let judgedTimingEventIds = new Set<string>();
@@ -128,6 +133,8 @@ export function bindPlaybackControls(
    * - 반환값 : 없음
    */
   const resetPracticeTimingState = (): void => {
+    session.practiceRecords.discardRun();
+    practiceRun = null;
     practiceGraph?.dispose();
     practiceGraph = null;
     graphFailed = false;
@@ -404,7 +411,7 @@ export function bindPlaybackControls(
         hasReachedPracticeRangeEnd ||
         (!hasRemainingTarget && !hasPendingEffectBonusTarget(judgeScoreSeconds))
       ) {
-        finishPracticePlayback(state);
+        finishPracticePlayback(state, hasReachedPracticeRangeEnd ? "range-end" : "targets-complete");
         return;
       }
 
@@ -487,14 +494,18 @@ export function bindPlaybackControls(
   /**
    * practice playback을 finished 상태로 바꾸고 result dialog를 연다.
    * - 인수 : state : 현재 playing 상태를 가진 앱 상태
+   * - 인수 : reason : 구간 종료·판정/효과 소진·controller 자연 종료 중 완료 경로
    * - 반환값 : finished 처리를 수행했으면 true
    */
-  const finishPracticePlayback = (state: AppState): boolean => {
+  const finishPracticePlayback = (state: AppState, reason: PracticeCompletionReason): boolean => {
     if (state.gameMode.kind !== "playing" || session.getState().gameMode.kind !== "playing" ||
-        !practiceStart || !practicePlaybackStarted) {
+        !practiceStart || !practiceRun || !practicePlaybackStarted) {
       return false;
     }
 
+    // 그래프 계산/표시 지연이 순위의 완료 시각을 바꾸지 않게 먼저 고정한다.
+    const completedAtMs = Date.now();
+    const completedRun = practiceRun;
     clearGameJudgeOverlay(dom);
     session.gameHitEffect.clear(true);
 
@@ -527,9 +538,8 @@ export function bindPlaybackControls(
     practiceStart = null;
     practiceStartSeconds = null;
     practicePlaybackStarted = false;
-    openPracticeResultDialog(dom, result);
-
-    return true;
+    practiceRun = null;
+    return session.practiceRecords.completeRun(completedRun, reason, completedAtMs, result);
   };
 
   /**
@@ -553,7 +563,7 @@ export function bindPlaybackControls(
       return false;
     }
 
-    return finishPracticePlayback(state);
+    return finishPracticePlayback(state, "playback-end");
   };
 
   /**
@@ -791,6 +801,15 @@ export function bindPlaybackControls(
       artist: currentState.document.score.musicData.musicArtist, mode: currentState.practiceJudgeMode,
       activeTrackIds: currentState.activeTrackIds,
       effectiveTrackDifficulty: normalizeGameTrackDifficulty(currentState.document.score.musicData.scoreDifficulty) });
+    // 구간/중간 시작은 저장에서 제외되므로 전체 트랙 음표 수 계산을 생략한다.
+    // 유효한 0초 구간뿐 아니라 비어 있는 구간 설정도 일반 완주로 승격하지 않는다.
+    const isRangePractice = currentState.loop.enabled;
+    practiceRun = session.practiceRecords.prepareRun({ conditions: practiceStart,
+      startSeconds: practiceStartSeconds, isRangePractice,
+      chartDurationMs: runtime.timeMapper.getDurationSeconds() * 1000,
+      chartNoteCount: !isRangePractice && practiceStartSeconds === 0
+        ? countPracticeChartNotes(currentState.analysis) : null },
+      () => serializePracticeChart(currentState.document, currentState.parsed));
     // 연습 시작 당시의 활성 이벤트와 실제 재생 범위로 그래프 수명을 고정한다.
     try {
       const mapper = runtime.timeMapper;
@@ -1087,10 +1106,19 @@ export function bindPlaybackControls(
             return;
           }
           if (firstPracticeStart) {
-            if (session.getState().gameMode.kind !== "playing") return;
+            if (session.getState().gameMode.kind !== "playing") {
+              playbackRuntime.controller.stop();
+              resetPracticeTimingState();
+              return;
+            }
             if (actualPlayback.scoreStartedAt !== practiceStartSeconds) {
               playbackRuntime.controller.stop();
               throw new Error("Practice playback start position did not match the prepared position.");
+            }
+            if (!practiceRun || !session.practiceRecords.confirmStart(practiceRun, actualPlayback.scoreStartedAt)) {
+              playbackRuntime.controller.stop();
+              restoreUnstartedPractice();
+              return;
             }
             practicePlaybackStarted = true;
           }

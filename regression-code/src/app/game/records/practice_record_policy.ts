@@ -1,0 +1,149 @@
+/** DB나 화면을 참조하지 않는 Practice 저장 자격 정책. */
+import type { AnalysisResult } from "../../../core/analyze/types";
+import type { PracticeResult } from "../result/practice_result_types";
+import type { PracticeCompletionReason, PracticeRecordEligibility, PracticeRun } from "./practice_record_types";
+import type { PracticeRecordCandidate, PracticeRecordGroup, PracticeRecordRow, PracticeRecordSummary, PracticeSavePlan } from "./practice_record_types";
+import { readPracticeRecordSummary } from "./practice_record_codec";
+
+/**
+ * 저장에 사용할 전체 트랙의 분석된 NoteEvent 수를 센다.
+ * - 인수 : analysis : 연주 준비 시점의 분석 결과
+ * - 반환값 : 활성 트랙과 무관한 음표 수. Gliss 연결·효과·Trem 내부 타격은 별도 합산하지 않음
+ */
+export function countPracticeChartNotes(analysis: AnalysisResult): number {
+  let count = 0;
+  // hold는 이미 병합된 NoteEvent 한 개로 세고 다른 이벤트 종류는 제외한다.
+  for (const track of analysis.trackResults) {
+    for (const event of track.events) {
+      if (event.eventKind === "note") count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * 유효 요약을 총점·완료 시각·저장 순번 내림차순으로 비교한다.
+ * - 인수 : left : 유효 요약
+ * - 인수 : right : 유효 요약
+ * - 반환값 : 정렬 비교값. 정확도는 동점 기준에 포함하지 않음
+ */
+export function comparePracticeRecords(left: PracticeRecordSummary, right: PracticeRecordSummary): number {
+  return right.totalScore - left.totalScore || right.completedAtMs - left.completedAtMs || right.sequence - left.sequence;
+}
+
+/**
+ * DB 조회 원본을 검증하고 같은 곡/버전의 유효 요약만 순위순으로 반환한다.
+ * - 인수 : rows : 물리적 첫 10행으로 자르지 않은 요약 원본
+ * - 인수 : chartHash : 선택 곡
+ * - 인수 : judgeVersion : 선택 채점 버전
+ * - 반환값 : 유효 요약 최대 10건. 손상/미지원 원본은 변경하지 않음
+ */
+export function rankPracticeRecords(rows: readonly PracticeRecordRow[], chartHash: string, judgeVersion: number): PracticeRecordSummary[] {
+  return rows.map(readPracticeRecordSummary)
+    .flatMap(read => read.kind === "valid" && read.summary.chartHash === chartHash && read.summary.judgeVersion === judgeVersion
+      ? [read.summary] : [])
+    .sort(comparePracticeRecords).slice(0, 10);
+}
+
+/**
+ * 트랜잭션 안의 읽기 결과로 신규 저장/교체 계획만 결정한다.
+ * - 인수 : candidate : 해시·필수값 검증을 마친 후보
+ * - 인수 : duplicate : runId 인덱스로 찾은 기존 행 또는 null
+ * - 인수 : rows : 해당 곡/버전의 전체 요약 행
+ * - 인수 : totalCount : records.count()의 실제 전체 건수
+ * - 인수 : limit : 서비스에서 전달할 전체 상한. 제품 기본값은 실측 전까지 지정하지 않음
+ * - 반환값 : 추가/교체·중복·순위 밖·상한 보류 중 하나. DB 변경은 하지 않음
+ */
+export function planPracticeRecordSave(
+  candidate: PracticeRecordCandidate, duplicate: PracticeRecordRow | null,
+  rows: readonly PracticeRecordRow[], totalCount: number, limit: number,
+): PracticeSavePlan {
+  if (!Number.isSafeInteger(totalCount) || totalCount < 0 || !Number.isSafeInteger(limit) || limit < 1) {
+    throw new Error("Invalid Practice record capacity inputs.");
+  }
+  if (duplicate) {
+    const read = readPracticeRecordSummary(duplicate);
+    if (read.kind === "valid") return { kind: "already-saved", sequence: read.summary.sequence };
+    return { kind: read.kind === "corrupted" ? "cleanup-required" : "duplicate-unavailable" };
+  }
+  const next = candidate.summary;
+  const ranked = rankPracticeRecords(rows, next.chartHash, next.judgeVersion);
+  // 새 순번은 기존보다 크므로 점수와 시각이 같은 기존 행보다 앞에 넣는다.
+  const rank = 1 + ranked.filter(row => row.totalScore > next.totalScore ||
+    (row.totalScore === next.totalScore && row.completedAtMs > next.completedAtMs)).length;
+  if (rank > 10) return { kind: "outside-top-ten" };
+  if (ranked.length === 10) return { kind: "insert", rank, replaceSequence: ranked[9].sequence };
+  if (totalCount >= limit) return { kind: "capacity-reached" };
+  return { kind: "insert", rank, replaceSequence: null };
+}
+
+/**
+ * 전체 요약 순회 결과에서 곡 목록과 확인 정리 후보를 만든다.
+ * - 인수 : rows : records 원본에서 읽은 모든 행. 상세는 필요하지 않음
+ * - 반환값 : 유효 곡 묶음·실제 손상 주키·미지원 건수. 화면 검색은 groups에서 수행
+ */
+export function collectPracticeRecordGroups(rows: readonly PracticeRecordRow[]): {
+  groups: PracticeRecordGroup[]; corruptedKeys: unknown[]; unsupportedCount: number;
+} {
+  const groups = new Map<string, PracticeRecordGroup>();
+  const corruptedKeys: unknown[] = [];
+  let unsupportedCount = 0;
+  for (const row of rows) {
+    const read = readPracticeRecordSummary(row);
+    if (read.kind === "corrupted") { corruptedKeys.push(read.key); continue; }
+    if (read.kind === "unsupported") { unsupportedCount += 1; continue; }
+    const summary = read.summary, key = `${summary.chartHash}|${summary.judgeVersion}`;
+    const previous = groups.get(key);
+    const latest = !previous || summary.completedAtMs > previous.latest.completedAtMs ||
+      (summary.completedAtMs === previous.latest.completedAtMs && summary.sequence > previous.latest.sequence)
+      ? summary : previous.latest;
+    groups.set(key, { chartHash: summary.chartHash, judgeVersion: summary.judgeVersion, count: (previous?.count ?? 0) + 1, latest });
+  }
+  return { groups: [...groups.values()], corruptedKeys, unsupportedCount };
+}
+
+/**
+ * 일반 곡 묶음 삭제에 사용할 유효 주키 집합을 반환한다.
+ * - 인수 : rows : 확인 시점에 같은 트랜잭션에서 읽은 요약 행
+ * - 인수 : chartHash : 선택 곡
+ * - 인수 : judgeVersion : 선택 버전
+ * - 반환값 : 오름차순 실제 순번. 손상/미지원 및 다른 묶음 제외
+ */
+export function getPracticeRecordDeletionKeys(rows: readonly PracticeRecordRow[], chartHash: string, judgeVersion: number): number[] {
+  return rows.map(readPracticeRecordSummary).flatMap(read =>
+    read.kind === "valid" && read.summary.chartHash === chartHash && read.summary.judgeVersion === judgeVersion
+      ? [read.summary.sequence] : []).sort((a, b) => a - b);
+}
+
+/**
+ * 손상 정리 승인 뒤 같은 주키에서 다시 읽은 행을 재검사한다.
+ * - 인수 : row : 재조회 성공 결과 또는 사라진 행(null)
+ * - 반환값 : 여전히 지원 형식의 손상 요약인지. 객체 전체 동등성은 요구하지 않음
+ */
+export function canCleanupPracticeRecord(row: PracticeRecordRow | null): boolean {
+  return row !== null && readPracticeRecordSummary(row).kind === "corrupted";
+}
+
+/**
+ * 실제 시작과 정상 완료가 확인된 실행의 저장 자격을 판정한다.
+ * - 인수 : run : 최초 시작 위치와 구간 여부가 고정된 실행
+ * - 인수 : reason : 정상 완료를 발생시킨 경로
+ * - 인수 : counts : 확정 결과의 음정 판정 집계
+ * - 반환값 : 완주 후보 또는 제외 사유. 점수·그래프 유무로 자격을 추정하지 않음
+ */
+export function getPracticeRecordEligibility(
+  run: PracticeRun,
+  reason: PracticeCompletionReason,
+  counts: PracticeResult["pitchCounts"],
+): PracticeRecordEligibility {
+  if (run.isRangePractice || reason === "range-end") {
+    return Object.freeze({ kind: "excluded", reason: "range-practice" });
+  }
+  if (run.startSeconds !== 0) {
+    return Object.freeze({ kind: "excluded", reason: "mid-start" });
+  }
+  if (counts.perfect + counts.ok + counts.bad + counts.miss < 1) {
+    return Object.freeze({ kind: "excluded", reason: "no-judgments" });
+  }
+  return Object.freeze({ kind: "eligible" });
+}

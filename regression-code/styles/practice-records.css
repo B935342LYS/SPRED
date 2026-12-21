@@ -1,0 +1,43 @@
+.practice-records-dialog [hidden], .practice-record-save[hidden], .practice-record-save [hidden] { display: none !important; }
+.player-main:has(.player-practice-actions) { padding-bottom: var(--ui-panel-padding-y); }
+.player-practice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.player-practice-actions .practice-mode-button { position: static; }
+.player-practice-actions .practice-records-button { min-height: var(--ui-small-control-height); font-size: var(--ui-small-font-size); padding: 0 6px; }
+.practice-records-dialog {
+  width: min(960px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+}
+.practice-record-delete-dialog { width: min(460px, calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 8px; }
+.practice-records-dialog::backdrop, .practice-record-delete-dialog::backdrop { background: rgb(23 32 38 / 52%); }
+.practice-records-content { display: grid; gap: 12px; min-width: 0; }
+.practice-records-content h2, .practice-records-content h3, .practice-records-content p { margin: 0; overflow-wrap: anywhere; }
+.practice-records-content button, .practice-record-save button, .result-records-button { min-height: 32px; white-space: normal; }
+.practice-record-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-record-actions [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-weak); font-weight: bold; }
+.records-chart-picker { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+.records-chart-picker label { display: grid; gap: 5px; min-width: 0; }
+.records-chart-picker input, .records-chart-picker select { width: 100%; min-width: 0; }
+.records-list { display: grid; gap: 8px; }
+.practice-record-row { display: grid; grid-template-columns: 42px minmax(130px, 1fr) minmax(180px, 2fr) auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.practice-record-row > div { min-width: 0; overflow-wrap: anywhere; }
+.record-rank { font-size: 18px; font-weight: bold; }
+.record-score { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.record-accuracy, .record-tracks, .record-date { display: block; color: var(--muted); font-size: 12px; }
+.practice-record-save, .records-retry { border: 1px solid var(--line); border-radius: 6px; background: var(--surface-muted); padding: 12px; }
+.practice-record-save p { margin: 0 0 8px; }
+.practice-record-save { background: #fafafa; font-size: 12px; }
+.practice-records-content .records-return-result { font-size: 22px; line-height: 1; min-width: 36px; }
+.records-footer, .records-version-note { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.records-footer { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.records-message[data-error="true"], .practice-save-status[data-error="true"] { color: var(--danger); }
+.records-confirm-delete, .records-delete-chart, .records-cleanup, .record-delete { color: var(--danger); }
+@media (max-width: 600px) {
+  .records-chart-picker { grid-template-columns: minmax(0, 1fr); }
+  .practice-record-row { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
+  .record-context, .record-actions { grid-column: 2; }
+}

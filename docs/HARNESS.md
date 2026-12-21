@@ -349,7 +349,7 @@ Extensions:
 - `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation과 부호 오차 정책. 구현 완료 상태는 3.17.5·3.18 및 9절 최신 기록을 따른다.
 - `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~6 완료.
 - `docs/3.18-practice-pre-storage-refactoring.md` — 저장 전 구조 개선 적용 완료: Trend 세 배열, 검증/용량, 독립 결과, 모드 배율. 저장은 후속.
-- `docs/3.20-practice-record-storage-spec.md` — 현행 저장 통합 명세. 관련 기능은 미구현이며 15절 미결 사항을 먼저 검토한다.
+- `docs/3.20-practice-record-storage-spec.md` — 현행 저장 통합 명세. 1~4단계 구현·격리 Chrome 검증 완료. 5단계 실측·상한·매뉴얼은 후속이다.
 - `docs/3.19-practice-storage-implementation-preparation.md` — 결과 불변성/그래프 검증 보강 및 저장 준비 이력. 저장 정책·순서·측정은 3.20으로 이관.
 - `docs/3.19.a-practice-storage-suggest.md` — 전달문/판정 정합성 구현 기록(2·9절). 저장 지침은 3.20으로 이관.
 - `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
@@ -368,7 +368,7 @@ Appendix:
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
 `active`
-- `3.20-practice-record-storage-spec.md` — 저장 범위의 현행 통합 기준. 확정 정책·구현 기본안·미결 사항을 구분하며 DB 구현 완료를 뜻하지 않음.
+- `3.20-practice-record-storage-spec.md` — 저장 범위의 현행 통합 기준. 1~4단계 완료, 제품 상한·활성화는 후속. 최신 진행은 9절과 명세 13.6절을 따른다.
 - `3.17.3-practice-line-graph-revision-spec.md` — Trend 표시 기준. 포맷 1~3은 이력이며 현행 포맷 4 계약은 3.17.6·3.18을 따른다.
 - `2.14-touch-edit-and-pan-spec.md` — 터치 입력·현재 제스처 복원·두 손가락 이동의 task-local 구현 기준. 기존 모바일 편집 제외 정책의 예외는 본 문서 범위로 한정한다.
 - `1.0-development-spec.md`
@@ -463,6 +463,54 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-21 Practice 저장 5단계 실측 진행 중
+
+- 결과창 UI 작업은 사용자 지시로 중단하고 격리 DB 100/500/1000건의 일반/장시간 혼합 1차 실측을 수행했다. [실측 보고서 3.20.1](3.20.1-practice-storage-measurement.md)에 환경·수치·한계·원자료를 기록했다. 다음 작업은 보고서의 남은 측정 항목이다.
+- 신규 도구는 `regression-code/dev/benchmark_practice_records.cjs`다. 제품 코드/상한은 변경하지 않았다. 1000건 전체 요약 조회 중앙값 약 21ms, 현재 곡 조회 p95 약 0.8ms지만, 상세/그래프 표본이 빈/오류 사례에 치우쳐 장시간 정상 상세 측정을 보완해야 한다. 5단계 완료 또는 제품 한도 확정으로 해석하지 않는다.
+
+### 2026-12-21 Practice 저장 4단계 UI 완료
+
+최신 후속: 저장 실패를 분석하여 `main.ts`의 제품 `limit:null` → 서비스의 capacity 미설정 예외 → `failed` 경로를 격리 브라우저에서 재현했다. DB 쓰기 전 실패이며 결과 이후 배경 재생과 독립적이다. 제품 저장은 여전히 5단계 상한 확정 전까지 비활성이다. 리더보드 하단에 미저장 결과 복귀 `↶`·Don't Save를 추가하고 Retry/Save failed.로 문구를 단순화했다. 미선택 복귀·실패 후 거절/복귀/재승인·재시도를 UI 검사로 검증했고 build도 통과했다. 복귀 참조는 새 실제 시작/종료/악보 변경/저장 확정 시 해제한다.
+
+후속 UI 수정 완료: 사용자 스크린샷 피드백에 따라 결과창을 좌측 메타데이터/Full Combo/점수와 우측 그래프/저장 UI로 분리했다. 날짜·Scoring 버전 문자열을 없애고 Difficulty 메타데이터 상자를 추가했다. 저장 문구는 한 줄, 버튼은 Save Result / Don't Save / Retry로 단순화하고 본문/버튼 글자를 12px로 통일했다. 1920×1080·1366×768·1024×768·800×600에서 Full Combo 포함 내부 스크롤 없음, 390/320px에서 한 열 전환·가로 넘침 없음을 검증했다. 좁은 화면은 가독성을 위해 세로 스크롤을 허용한다. 기록 UI/그래프 Chrome 검사와 타입 검사 포함 build 통과. 저장 정책·제품 상한·배포 상태는 그대로이며 다음 작업은 아래 5단계 실측이다.
+
+새 대화 재개 순서:
+
+1. 이 항목 → `3.20` 12절(측정 계약) → 13.6절(완료 범위) → 15.2절(잔여 결정)을 읽는다. 아래 단계별 기록은 당시 이력이며 현재 지시로 되돌리지 않는다. 구현 메모를 읽지 않아도 이 경로로 재개할 수 있다.
+2. 다음 작업은 5단계 실측이다. 격리 origin/DB에 다양한 100/500/1,000건을 적재하는 측정 도구를 준비한다. 일반 곡/장시간 혼합을 구분하고 저장량·현재/전체 조회·상세·쓰기·화면 구성의 중앙값/p95/최대를 기록한다. 정확한 구성과 범위는 `3.20` 12.2절을 따른다. 사용자 실제 DB를 측정용으로 채우거나 삭제하지 않는다.
+3. 측정 근거로 제품 전체 건수 상한·경고 수치를 검토하고 매뉴얼을 정리한다. 현재 `main.ts`의 `limit:null`과 UI 시험 주입값 100을 구분한다. 100은 확정 제품 상한이 아니다. 미결 숫자를 임의 확정하거나 배포하지 않는다.
+4. 1~4단계 변경은 작업 트리에 미커밋 상태로 남아 있으므로 기존 변경을 보존한다. 검증 서버는 종료되어 있다. `regression-code/package.json`의 공식 검사 명령을 사용한다. Node 24.22.3으로 검증했으며 브라우저 스크립트는 `PLAYWRIGHT_MODULE`, `CHROME_PATH`, `TEST_URL` 환경변수를 지원한다(기본 URL `http://127.0.0.1:5199/`). 이 환경에서 Playwright 경로는 `C:\Users\YeseoLee\AppData\Local\npm-cache\_npx\420ff84f11983ee5\node_modules\playwright`, Chrome은 `C:\Program Files\Google\Chrome\Application\chrome.exe`였다. 재개 시 경로 존재를 확인한다.
+
+- `game/records/practice_records_ui.ts`와 기록 화면을 연결했다. 결과창 저장 의사/변경·재시도, 현재/전체 목록·제목 검색·곡/채점 버전 선택·저장 상세 재열람, 개별/곡 묶음/손상 삭제 확인을 제공한다. 모드/트랙 필터는 제외했다.
+- 사용자 결정으로 리더보드 첫 열기에 영구 저장을 자동 요청한다. 한 탭의 최초 열기에만 요청하고 거절·미지원에도 조회/일반 저장 흐름을 유지한다. 결과와 보존 한계를 하단에 표시한다.
+- 늦은 조회/상세 응답·저장 상태를 화면 세대로 구분하고 저장 상세에 현재 연주의 저장 조작이 붙지 않게 했다. 승인된 저장이 완료되면 열린 목록을 갱신한다. Easy 결과 숨김 항목의 CSS 문제도 수정했다.
+- `typecheck`, `test:practice-records`, `test:game`, `test:audio`, 그래프 baseline 8개, 시작/그래프/DB/UI Chrome 검사, `build` 통과. UI 검사는 격리 DB와 시험 상한 100을 사용하며 320/768/1280px 표시, 새로고침 복원·삭제 재확인·재시도·첫 열기 persist를 포함한다. 실제 마이크/디스크 부족·Firefox/Safari·성능 실측은 미검증이다.
+- 다음은 사용자 계획에 따른 5단계 실측과 제품 상한·매뉴얼 정리다. 제품은 `limit:null`이므로 쓰기를 아직 활성화하지 않았다. 실제 사용자 DB 쓰기/삭제·커밋·배포는 하지 않았다. 세부 사항은 [3.20 §13.6](3.20-practice-record-storage-spec.md#136-단계별-작업-단위와-진행-기록), [구현 메모 1.59](implementation-memo/1.59-practice-records-ui.md)를 따른다. 아래는 당시 이력이다.
+
+### 2026-12-21 Practice 저장 3단계 완료
+
+- `infra/practice_record_db.ts`에 지연 open/연결 공유, 실제 주키 기반 요약/상세 조회, 단일 트랜잭션 저장·교체·삭제, versionchange/blocked/close 통지와 persist 어댑터를 구현했다. infra는 app 정책을 import하지 않고 동기 결정 콜백을 받는다.
+- `practice_record_service.ts`에 현재 곡 승인·해시·저장·최근 결과/재시도 수명·조회·삭제 재확인을 연결했다. 모드 종료/다음 실제 시작은 이전 UI/재시도를 해제하고 승인 접수된 저장은 계속한다. 철회는 tx 시작 전에만 취소한다. 거절한 현재 결과는 선택 변경용으로 유지하며 실패 재시도로 분류하지 않는다.
+- main/playback/game binding에 지연 DB 인스턴스, await 전 식별 입력 고정, 실제 시작/모드 종료·JSON/MIDI 교체·문서 편집 무효화를 연결했다. 제품 승인 UI는 4단계이며 아직 쓰기 진입점이 없다. 제품 상한은 미결이라 `limit:null`로 두고 시험에만 상한을 주입한다.
+- 신규 `test:practice-records-browser`에서 Chrome의 격리 DB로 실제 원자성·두 연결 중복/교체·삭제 재확인·오류 롤백·해시/승인/재시도 수명을 검증했다. 용량/권한/읽기 오류, close 이벤트, persist 응답은 주입 시험이며 실제 디스크 고장·브라우저 강제 종료·자동 보존 승인을 재현한 것으로 표현하지 않는다.
+- `typecheck`, `test:practice-records`, `test:game`, `test:audio`, 그래프 baseline 8개, 시작/그래프/기록 Chrome 브라우저 검사, `build` 통과. [구현 메모 1.58](implementation-memo/1.58-practice-record-db-service.md)에 검사 범위와 후속 경계를 기록했다.
+- 다음은 4단계 기록 UI·저장 의사 확인·상태 안내 연결이다. 5단계 실측/상한·브라우저 확대 검증은 남아 있다. 사용자 실제 DB 쓰기·삭제·배포는 하지 않았다. 아래 기록은 당시 이력이다.
+
+### 2026-12-21 Practice 저장 2단계 완료
+
+- [3.20 §13.6](3.20-practice-record-storage-spec.md#136-단계별-작업-단위와-진행-기록)의 악보 식별·요약/상세 계약·변환/검증/복원·순위 계획 순수 함수를 구현했다. 위치는 `game/records`이며 기존 PracticeResult와 parser/analyzer 계약은 유지한다.
+- 실제 parser를 통한 고정 직렬화/digest·동일성·변경·부분 편집/복원 검사, 요약/상세/그래프 오류 분리·미지원 보존·UTF-8 축약·Top 10/상한/중복/삭제 정책 검사를 추가했다. 상세/그래프 오류가 유효 요약 순위를 바꾸지 않는다.
+- 신규 `test:practice-records`, `typecheck`, `test:game`, 그래프 baseline 8개, `build` 통과(Node 24.22.3). [구현 메모 1.57](implementation-memo/1.57-practice-record-core.md)에 모듈 흐름과 참고 출처를 기록했다.
+- 다음은 3단계 DB 어댑터·서비스 연결과 실제 IndexedDB 검증이다. 현재 순수 함수 검사를 실제 저장/브라우저 동시성 검증으로 간주하지 않는다. DB 생성·제품 저장 승인 UI·자동 저장·배포는 아직 진행하지 않았다. 아래 1B/1A 기록은 당시 이력이다.
+
+### 2026-12-21 Practice 저장 1B 완료
+
+- `game/records`의 실행 타입·자격 정책·최소 서비스와 실제 재생/모드 종료 경로를 연결했다. 실행 UUID·최초 조건·위치·구간 여부·전체 길이·전체 트랙 NoteEvent 수를 고정하고, 실제 시작된 실행만 한 번 완료한다.
+- 완료 시각은 그래프 계산 전에 고정한다. 판정/효과 소진·구간 끝·controller 자연 종료를 구분하고, 기존 PracticeResult를 복사 없이 단일 완료 경로로 결과창에 전달한다.
+- 중간 시작·0초 구간·무판정은 저장 자격에서 제외하고, 전부 Miss인 0점 결과는 포함한다. Pause/Resume은 같은 실행을 유지하며 Stop·실패·모드 종료는 폐기한다.
+- 검증: `typecheck`, `test:game`, `test:audio`, 그래프 baseline 8개, 시작/그래프 Chrome 브라우저 검사, `build`. 브라우저 검사는 통제된 오디오 입력을 사용하며 실마이크·Firefox/Safari는 미검증이다.
+- 다음 작업은 3.20 §13.6 단계 2(악보 식별·레코드 변환/검증·순위 정책)다. DB 저장·승인 UI·배포는 아직 진행하지 않았다. 아래 1A 기록은 당시 이력이다.
 
 ### 2026-12-21 Practice 저장 구현 착수 — 1A 완료
 

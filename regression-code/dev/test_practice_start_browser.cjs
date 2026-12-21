@@ -15,7 +15,9 @@ async function main() {
     page.on('dialog', dialog => dialog.accept());
     await page.route('**/src/app/main.ts*', async route => {
       const response = await route.fetch();
-      const text = await response.text();
+      let text = await response.text();
+      assert.ok(text.includes('openPracticeResultDialog(dom, completion.result);'));
+      text = text.replace('openPracticeResultDialog(dom, completion.result);', 'window.__completions = [...(window.__completions || []), completion]; window.__practiceResult = completion.result; window.__graphResult = completion.result.graph.kind === "data" ? completion.result.graph.data : null; openPracticeResultDialog(dom, completion.result);');
       assert.ok(text.includes('const appSession = {'));
       await route.fulfill({ response, body: text.replace('const appSession = {',
         'window.__startApp = {getState: () => state, setState: next => state = next, getRuntime: () => playbackRuntime, loadScoreJsonText}; const appSession = {') });
@@ -34,7 +36,8 @@ async function main() {
       text = text.replace(/return\s*{\s*stopPlaybackAnimation,?\s*};/, `window.__startBinding = {
         start: startPracticeCountdown, toggle: togglePlayback, stop: stopPlaybackAnimation,
         started: () => practicePlaybackStarted, origin: () => practiceStartSeconds,
-        conditions: () => practiceStart, finish: () => finishPracticePlayback(session.getState())
+        conditions: () => practiceStart, run: () => practiceRun, graph: () => practiceGraph,
+        finish: (reason = "targets-complete") => finishPracticePlayback(session.getState(), reason)
       }; return {stopPlaybackAnimation};`);
       await route.fulfill({ response, body: text });
     });
@@ -70,11 +73,13 @@ async function main() {
         `shared graph origin: ${binding.origin()}, graph=${window.__preparedGraphStartMs}, input=${dom.seekInput.value}, max=${dom.seekInput.max}`);
       pending.shift().resolve(); await flush();
       check(binding.started() && runtime.controller.getState().scoreStartedAt === 0.25, 'actual start must use prepared origin');
-      const conditions = binding.conditions();
+      const conditions = binding.conditions(), initialRun = binding.run();
+      check(initialRun.chartNoteCount === null && initialRun.isRangePractice, "range skips note count");
       binding.toggle();
       check(app.getState().gameMode.kind === 'paused', 'pause');
       binding.toggle(); pending.shift().resolve(); await flush();
       check(binding.started() && binding.conditions() === conditions && binding.origin() === 0.25, 'resume keeps first start');
+      check(binding.run() === initialRun, "resume preserves run identity");
       check(!runtime.controller.getState().loop.enabled, 'range practice must not become an audio loop on resume');
 
       // 취소된 요청이 resolve되어도 새 요청이 시작되기 전에는 시작 확정이 없어야 한다.
@@ -123,8 +128,48 @@ async function main() {
           'controller normalization matches actual origin including end');
         runtime.controller.stop();
       }
+      ready(); dom.seekInput.value = '0';
+      await binding.start(app.getState().gameMode.summary);
+      dom.practiceModeButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      pending.shift().resolve(); await flush();
+      check(app.getState().gameMode.kind === 'off' && !binding.started() && !binding.finish(), 'mode exit rejects pending start');
+      check(!(window.__completions || []).length, 'cancel/failure/stop do not complete');
+      for (const scenario of [
+        { start: 0, range: false, miss: 1, reason: 'targets-complete', expected: 'eligible' },
+        { start: 0, range: false, miss: 1, reason: 'playback-end', expected: 'eligible' },
+        { start: 0, range: false, miss: 0, reason: 'targets-complete', expected: 'no-judgments' },
+        { start: 1, range: false, miss: 1, reason: 'targets-complete', expected: 'mid-start' },
+        { start: 0, range: true, miss: 1, reason: 'range-end', expected: 'range-practice' },
+      ]) {
+        ready(); runtime.controller.pauseAtSeconds(scenario.start); dom.seekInput.value = String(scenario.start);
+        const state = app.getState();
+        app.setState({ ...state, loop: { ...state.loop, enabled: scenario.range, startTick: 0, endTick: 16 } });
+        await binding.start(app.getState().gameMode.summary);
+        const run = binding.run();
+        pending.shift().resolve(); await flush();
+        check(binding.started(), 'scenario starts');
+        const playing = app.getState();
+        app.setState({ ...playing, gameMode: { ...playing.gameMode,
+          summary: { ...playing.gameMode.summary, missCount: scenario.miss } } });
+        const graph = binding.graph(), originalFinish = graph.finish, originalNow = Date.now;
+        Date.now = () => 123456;
+        graph.finish = (...args) => { Date.now = () => 987654; return originalFinish.apply(graph, args); };
+        try { check(binding.finish(scenario.reason), 'first completion'); }
+        finally { Date.now = originalNow; }
+        const completion = window.__completions.at(-1);
+        check(completion.run === run && completion.completedAtMs === 123456, 'metadata fixed before graph calculation');
+        check(completion.reason === scenario.reason, 'completion reason');
+        check((completion.eligibility.reason || completion.eligibility.kind) === scenario.expected, `eligibility ${JSON.stringify({scenario, run, actual: completion.eligibility})}`);
+        check(completion.result.totalScore === 0, 'all miss zero score');
+        check(run.chartNoteCount === (scenario.range || scenario.start !== 0 ? null :
+          app.getState().analysis.trackResults.reduce((sum, track) => sum + track.events.filter(event => event.eventKind === 'note').length, 0)), 'all track note count');
+        const count = window.__completions.length;
+        check(!binding.finish() && window.__completions.length === count, 'duplicate completion rejected');
+        document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+      }
+      check(new Set(window.__completions.map(value => value.run.runId)).size === 5, 'distinct UUIDs');
       ready();
-      return 'shared origin, paused origin, cancellation, stale resolve, failure, mismatch, pause/resume, boundary normalization';
+      return 'completion metadata, eligibility, duplicate completion, shared origin, paused origin, cancellation, stale resolve, failure, mismatch, pause/resume, boundary normalization';
     });
     assert.deepEqual(errors, []);
     console.log(`Practice start browser passed: ${result}`);
