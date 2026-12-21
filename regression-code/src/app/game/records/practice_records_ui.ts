@@ -1,5 +1,6 @@
 /** 기록 화면과 저장 선택을 연결한다. 조회/상세/확인은 세대가 맞을 때만 화면에 반영한다. */
 import type { AppDom, AppState } from "../../app_types";
+import { PRACTICE_RECORD_LIMIT, PRACTICE_RECORD_WARNING_COUNT } from "./practice_record_limits";
 import type { PracticeDbNotice, PracticePersistence } from "../../../infra/practice_record_db";
 import { openPracticeResultDialog } from "../result/practice_result_ui";
 import { PRACTICE_JUDGE_VERSION } from "../practice_score";
@@ -95,6 +96,12 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
 
   /** 문장을 안전하게 표시한다. - 인수 : text : 문장. - 인수 : error : 오류 표시. - 반환값 : 없음. */
   function tell(text: string, error = false): void { message.textContent = text; message.dataset.error = String(error); }
+  /** 전체 건수와 사전 안내를 갱신한다. - 인수 : total : 실제 저장 행 수. - 반환값 : 없음. */
+  function renderCount(total: number): void {
+    count.textContent = `${total} / ${PRACTICE_RECORD_LIMIT} records stored in this browser.`;
+    if (total >= PRACTICE_RECORD_LIMIT) count.textContent += " Record limit reached. Delete records to save new charts.";
+    else if (total >= PRACTICE_RECORD_WARNING_COUNT) count.textContent += " Near the record limit. Consider deleting old records.";
+  }
   /** 쿼리 세대와 모달 수명을 확인한다. - 인수 : token : 요청 당시 세대. - 반환값 : 표시 가능한지. */
   function active(token: number): boolean { return board.open && token === generation; }
   /** 곡 목록 선택키를 만든다. - 인수 : value : 곡/버전. - 반환값 : 내부 옵션값. */
@@ -190,7 +197,7 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
     try {
       const read = await service.listGroup(...pair);
       if (!active(token)) return token;
-      count.textContent = `${read.count} records stored in this browser.`; renderRecords(read.records);
+      renderCount(read.count); renderRecords(read.records);
     } catch { if (active(token)) { count.textContent = "Record count unavailable."; tell("Could not read records. Use Refresh to try again.", true); } }
     return token;
   }
@@ -213,12 +220,12 @@ export function bindPracticeRecords(dom: AppDom, service: PracticeRecordService,
         const read = await service.listChart(serialized, PRACTICE_JUDGE_VERSION);
         if (!active(token)) return token;
         selected = [read.chartHash, PRACTICE_JUDGE_VERSION];
-        count.textContent = `${read.count} records stored in this browser.`; renderRecords(read.records);
+        renderCount(read.count); renderRecords(read.records);
       } else {
         const read = await service.listAll();
         if (!active(token)) return token;
         groups = read.groups.slice().sort((a, b) => b.latest.completedAtMs - a.latest.completedAtMs || b.latest.sequence - a.latest.sequence);
-        count.textContent = `${read.count} records stored in this browser.`;
+        renderCount(read.count);
         corruption.textContent = `${read.corruptedKeys.length} corrupted records excluded. ${read.unsupportedCount} unsupported records preserved.`;
         cleanup.hidden = read.corruptedKeys.length === 0;
         renderOptions(false);

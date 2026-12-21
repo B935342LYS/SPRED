@@ -23,7 +23,7 @@ async function main() {
       const response = await route.fetch(); let text = await response.text();
       assert.ok(text.includes('createPracticeRecordDb({'));
       text = text.replace('createPracticeRecordDb({', 'createPracticeRecordDb({ name: window.__recordsTestName,');
-      if (configuredLimit) text = text.replace('limit: null', 'limit: 100');
+      if (!configuredLimit) text = text.replace('limit: PRACTICE_RECORD_LIMIT', 'limit: null');
       assert.ok(text.includes('const appSession = {'));
       text = text.replace('const appSession = {', `window.__recordsApp = {
         service: practiceRecords, db: practiceRecordDb, ui: recordsUi, getState: () => state,
@@ -120,6 +120,20 @@ async function main() {
     await boot();
     await page.locator('.practice-records-button').click(); await waitLoaded();
     assert.match(await page.locator('.records-message').innerText(), /No saved records/);
+    // 제품 상한/사전 안내의 경계만 주입하여 실제 UI 표시를 확인한다.
+    for (const total of [899, 900, 1000]) {
+      await page.evaluate(total => {
+        const service = window.__recordsApp.service;
+        window.__originalCountQuery ??= service.listChart;
+        service.listChart = async (...args) => ({ ...await window.__originalCountQuery(...args), count: total });
+      }, total);
+      await page.locator('.records-refresh').click(); await waitLoaded();
+      const text = await page.locator('.records-count').innerText();
+      assert.ok(text.startsWith(`${total} / 1000`));
+      assert.equal(text.includes('Near the record limit'), total === 900);
+      assert.equal(text.includes('Record limit reached'), total === 1000);
+    }
+    await page.evaluate(() => { window.__recordsApp.service.listChart = window.__originalCountQuery; });
     await page.waitForFunction(() => window.__persistCalls === 1);
     assert.match(await page.locator('.records-persistence').innerText(), /not granted/);
     await closeBoard(); await page.locator('.practice-records-button').click(); await waitLoaded();

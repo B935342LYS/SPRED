@@ -1,3 +1,4 @@
+import { PRACTICE_RECORD_LIMIT } from "./game/records/practice_record_limits";
 /**
  * 브라우저 앱 진입점이다.
  * sample RuntimeDocument를 로드하고 DOM event를 app 상태 갱신 흐름에 연결한다.
@@ -121,7 +122,7 @@ async function boot(): Promise<void> {
   const practiceRecords = createPracticeRecordService(completion => {
     openPracticeResultDialog(dom, completion.result);
     recordsUi?.showCompletion(completion);
-  }, { db: practiceRecordDb, limit: null, onStatus: status => recordsUi?.onStatus(status),
+  }, { db: practiceRecordDb, limit: PRACTICE_RECORD_LIMIT, onStatus: status => recordsUi?.onStatus(status),
     onRecordsChanged: () => recordsUi?.onRecordsChanged() });
   recordsUi = bindPracticeRecords(dom, practiceRecords, () => state);
   window.addEventListener("pagehide", (event) => {
