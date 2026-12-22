@@ -2,7 +2,7 @@
 
 이 저장소는 오타마톤/현악기용 악보 편집기 `회귀 코드`의 작업공간이다. TypeScript + HTML + CSS 웹 앱을 구현해 GitHub Pages로 배포하고 있으며, Google Sheets + Apps Script 기반의 `이세계 코드`는 참고 구현체로 보존한다.
 
-2026-11-30 현재 VSCO 피아노 음색을 구현하고 사용자 실사용 확인 후 [테스트 사이트](https://b935342lys.github.io/spredtest/)에 배포했다. Tone에서 Piano를 선택하면 레이아웃에 필요한 MP3 샘플을 준비하며, 캐시 재사용·60초 제한·실패 재시도를 지원한다. 최신 검증 범위와 다음 대화 재개점은 [하네스 9절](docs/HARNESS.md#9-current-working-mode)을 우선 확인한다.
+2026-12-23 Practice 기록 저장·Leaderboard를 [테스트 사이트](https://b935342lys.github.io/spredtest/)에 배포했다. 브라우저 내 자동 저장, 악보·채점 버전별 Top 10, 상세 그래프 열람·삭제를 제공한다. 기록은 해당 사이트의 브라우저에만 보관되며 동기화·백업은 제공하지 않는다. 최신 검증 범위와 후속 실사용 점검은 [하네스 9절](docs/HARNESS.md#9-current-working-mode)을 우선 확인한다.
 
 ## 디렉터리 구성
 

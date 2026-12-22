@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Practice 잠금 버튼 비교</title>
+<link rel="stylesheet" href="../../regression-code/styles/foundation.css">
+<link rel="stylesheet" href="../../regression-code/styles/playback.css">
+<link rel="stylesheet" href="../../regression-code/styles/menu.css">
+<style>
+body { padding: 28px; height: auto; }
+h1 { margin: 0 0 8px; font-size: 20px; }
+p { margin: 0 0 24px; font-size: 13px; color: #63717a; }
+.labels, .samples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.labels { margin: 0 18px 12px; font-size: 13px; font-weight: bold; }
+.app-shell { display: block; height: auto; min-height: 0; margin: 0 0 20px; }
+.menu-area { display: block; min-height: 0; padding: 18px; border: 1px solid #c8d2d8; border-radius: 8px; }
+.theme { margin-bottom: 16px; font-size: 12px; opacity: .7; }
+.sample { display: flex; align-items: center; justify-content: center; min-height: 66px; border-radius: 6px; background: #f7f9fa; border: 1px solid #c8d2d8; }
+[data-menu-theme="dark"] .sample { background: #1f2931; border-color: #465966; }
+.practice-mode-button { position: static; flex: none; }
+/* 비교안 B: 기존 흐림은 유지하고 자물쇠만 완전 불투명하게 표시한다. */
+.lock-wrap { position: relative; width: 146px; height: 24px; }
+.lock-wrap button { padding-left: 20px; }
+.lock { position: absolute; top: 6px; left: 6px; width: 12px; height: 12px; color: #1f5b3c; pointer-events: none; }
+[data-menu-theme="dark"] .lock { color: #c9f0d8; }
+.note { font-size: 12px; line-height: 1.7; }
+</style>
+<h1>Practice 잠금 버튼 비교</h1>
+<p>제품 미반영 · 버튼 146 × 24px · 현재 CSS로 렌더링 · 아래 제목은 비교용이며 제품 문구가 아닙니다.</p>
+<div class="labels"><span>현재 활성 상태</span><span>A · 기존 흐림만 적용</span><span>B · 흐림 + 자물쇠</span></div>
+<section class="app-shell" data-menu-theme="light">
+ <div class="menu-area">
+  <div class="theme">밝은 테마</div>
+  <div class="samples">
+   <div class="sample"><button class="practice-mode-button" type="button">practice mode (beta)</button></div>
+   <div class="sample"><button class="practice-mode-button" type="button" disabled>practice mode (beta)</button></div>
+   <div class="sample"><span class="lock-wrap"><button class="practice-mode-button" type="button" disabled>practice mode (beta)</button><svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 6V4a4 4 0 0 1 8 0v2h1a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h1zm2 0h4V4a2 2 0 0 0-4 0v2z"/></svg></span></div>
+  </div>
+ </div>
+</section>
+<section class="app-shell" data-menu-theme="dark">
+ <div class="menu-area">
+  <div class="theme">어두운 테마</div>
+  <div class="samples">
+   <div class="sample"><button class="practice-mode-button" type="button">practice mode (beta)</button></div>
+   <div class="sample"><button class="practice-mode-button" type="button" disabled>practice mode (beta)</button></div>
+   <div class="sample"><span class="lock-wrap"><button class="practice-mode-button" type="button" disabled>practice mode (beta)</button><svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 6V4a4 4 0 0 1 8 0v2h1a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h1zm2 0h4V4a2 2 0 0 0-4 0v2z"/></svg></span></div>
+  </div>
+ </div>
+</section>
+<p class="note">A: 공통 disabled 불투명도 0.48 그대로 사용.<br>B: 버튼의 흐림은 같고, 왼쪽에 12px 자물쇠를 표시. 버튼 크기와 기존 문구 유지.<br>두 후보 모두 잠금 이유 설명을 추가하지 않습니다. 최종 선택 전 실제 화면 문맥에서도 확인합니다.</p>
+</html>

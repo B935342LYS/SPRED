@@ -175,7 +175,7 @@ Code commentary guide:
 `docs/implementation-memo/` : `memo`
 `regression-code/` : `active`
 - stable SPRED implementation root for `B935342LYS/SPRED`
-- 2026-12-17 인계 시 원본 HEAD는 `7839b66`이며 최신 로컬 변경은 미커밋 상태다. 배포 사본은 `3a03c8d`다. 구현·배포·검증 범위는 9절 최상단을 따른다.
+- 2026-12-23 테스트 배포의 원본 구현 기준은 `3c3b46e`, 배포 사본은 `f209a02`다. 배포 후 문서 갱신은 별도이며 구현·배포·검증 범위는 9절 최상단을 따른다.
 
 `regression-code-extend/` : `local-extension-copy`
 - local-only working copy for higher-risk third-extension experiments such as MIDI import
@@ -257,6 +257,9 @@ Interpretation rules:
 - current stage and next work items follow `1.0` first
 
 ## 5. Topic Entry Points
+
+Practice 실사용 개선 협의 (2026-12-23):
+- `docs/3.21-practice-usability-improvement-spec.md` — 재연주·재생 중 진입 잠금·활성 트랙 보존·Sync 안내·입력감도·아이콘/언어/상황별 도움말 협의 초안. 관찰/확정 요구/제안/미결을 구분하며 제품 미반영.
 
 Post-exhibition feature specifications (2026-12-09 current work):
 - `docs/3.16.2-track-expansion-gpt-suggestion.md` — 2026-12-10 트랙 확장 보류 명세. 사용자 결정으로 먼저 기존 3트랙 기반 MIDI import 진행. 6트랙 기능은 미구현
@@ -349,7 +352,7 @@ Extensions:
 - `docs/3.17.4-practice-deviation-scatter-spec.md` — Trend/Pitch Deviation/Timing Deviation과 부호 오차 정책. 구현 완료 상태는 3.17.5·3.18 및 9절 최신 기록을 따른다.
 - `docs/3.17.5-practice-graph-architecture-plan.md` — 공통 기록·종료 후 계산·공통 Canvas와 graph/data·calculate·render 구조 정리. 단계 0~6 완료.
 - `docs/3.18-practice-pre-storage-refactoring.md` — 저장 전 구조 개선 적용 완료: Trend 세 배열, 검증/용량, 독립 결과, 모드 배율. 저장은 후속.
-- `docs/3.20-practice-record-storage-spec.md` — 현행 저장 통합 명세. 1~4단계 구현·격리 Chrome 검증 완료. 5단계 실측·상한·매뉴얼은 후속이다.
+- `docs/3.20-practice-record-storage-spec.md` — 현행 저장 통합 명세. 1~5단계 구현·1차 점검·사용자 테스트 배포 완료. 잔여 안정화는 실사용 피드백으로 확인한다. 최신 범위는 9절 최상단의 배포 기록을 따른다.
 - `docs/3.19-practice-storage-implementation-preparation.md` — 결과 불변성/그래프 검증 보강 및 저장 준비 이력. 저장 정책·순서·측정은 3.20으로 이관.
 - `docs/3.19.a-practice-storage-suggest.md` — 전달문/판정 정합성 구현 기록(2·9절). 저장 지침은 3.20으로 이관.
 - `docs/3.17.7-practice-graph-performance-report.md` — 단계 5 실측 보고. 기존/새 방식과 개선 전후 비교, 메모리·검증 한계·장시간 동기 지연을 기록하며 새 판정/저장 정책은 정의하지 않음.
@@ -362,13 +365,14 @@ Appendix:
 ## 6. Document Status
 
 `feature-draft`
+- `3.21-practice-usability-improvement-spec.md` — 장시간 실사용 피드백에 따른 개선 협의 초안. 재연주/진입 잠금/트랙 보존 요구와 감도/안내/언어 제안을 분리한다. 제품 미반영.
 - `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0~6 완료. UI 안정화 후 구포맷 지원 제거와 코드 정리까지 완료. 저장 미착수.
 - `3.17.6-practice-graph-record-contract.md` — 확정 구현 계약·검증 기록. 공통 수집기/포맷 4 제품 적용 완료. 단계 0 당시 상태와 후속 완료 기록을 구분한다.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 정책·협의 이력. 제품 적용 완료이며 현행 표본 전체 보관과 화면 구현은 3.17.5·3.18을 따른다.
 - `2.13-layout-bulk-pitch-remap-spec.md` — 2026-11-03 사용자 요청. 일괄 레이아웃 매핑 이동 후 수동 조정; 미확정 정책을 기존 Apply 규칙 위에 자동 적용하지 않는다.
 
 `active`
-- `3.20-practice-record-storage-spec.md` — 저장 범위의 현행 통합 기준. 1~4단계 완료, 제품 상한·활성화는 후속. 최신 진행은 9절과 명세 13.6절을 따른다.
+- `3.20-practice-record-storage-spec.md` — 저장 범위의 현행 통합 기준. 1~5단계·제품 활성화·테스트 배포 완료. 1,000건 상한·950건 경고. 최신 진행은 9절과 명세 최상단을 따른다.
 - `3.17.3-practice-line-graph-revision-spec.md` — Trend 표시 기준. 포맷 1~3은 이력이며 현행 포맷 4 계약은 3.17.6·3.18을 따른다.
 - `2.14-touch-edit-and-pan-spec.md` — 터치 입력·현재 제스처 복원·두 손가락 이동의 task-local 구현 기준. 기존 모바일 편집 제외 정책의 예외는 본 문서 범위로 한정한다.
 - `1.0-development-spec.md`
@@ -463,6 +467,26 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-23 실사용 사용성 개선 명세 — 후속 사용자 결정 반영
+
+- 사용자 관찰을 [3.21](3.21-practice-usability-improvement-spec.md)에 정리했다. 기록 저장은 구현·1차 점검·배포 완료 상태로 두고, 남은 버그는 사용자 피드백으로 좁게 수정한다. 이번 작업에서 제품 코드·배포는 변경하지 않았다.
+- 일반 playing 중 신규 진입은 잠그고 paused/stopped에서는 허용한다. 일반 paused에서 진입해도 일시정지 위치가 아닌 설정 Practice 시작점에서 새 연주를 시작한다. Practice 자체 paused/resume는 유지한다. 잠금 이유 문구는 추가하지 않으며 [비교 미리보기](assets/3.21-practice-lock-preview.html)의 흐림+자물쇠 B안을 사용자 확정으로 채택했다. 제품 미반영이다.
+- 결과 초기화는 사용자 확정: 연주 직후 결과·리더보드 열람을 마쳐 연주 화면으로 돌아올 때 해당 완료 연주에 한 번만 수행한다. Leaderboard에서 같은 최신 기록 Details를 열어 닫아도 목록 복귀만 한다. 결과↔리더보드 전환은 초기화 대기를 유지하고, 새 연주·악보 변경·모드 종료는 이전 대기를 무효화한다. 이미 초기화한 뒤 재열람해도 다시 초기화하지 않는다. 저장 진행/재시도 수명은 보존한다.
+- U4는 사용자 정정으로 악보 교체 유지가 정상임을 확인했으며 교체 결함 조사 항목을 제거했다. 새로고침 보존만 신규 preferences 요구다. Local/File Save는 기존 문구 유지 또는 저장 아이콘 뒤 `(This page)`/`(File)` 표기 중 선택 대기다.
+- 시각적 직관성과 간결한 문구를 우선하며 구체적 UI는 사용자가 직접 제시할 시안을 기다린다. 긴 안내는 이 접근의 한계가 명확하다고 최종 판단될 때만 검토한다. Sync 출력/입력 시험은 함께 재생하며 큰 별도 그림/안내 행을 기본안으로 추가하지 않는다. 기존 영어 안내는 시안과 함께 제거/짧은 문구 대체를 검토한다. 다국어·설명 중심 도움말은 자동 후속 구현 범위가 아니다.
+- 도움말은 최후순위로 보류한다. 다른 개선 구현을 먼저 완료한 뒤 질문별 안내·단계별 강조·AI 상담의 논의를 재개하며 그 전에는 해당 설계/구현을 진행하지 않는다.
+- U8 추가 제안: 테스터가 끝까지 Range Practice를 발견하지 못했다. Loop → Range Practice 전환 시 상단 메뉴 버튼을 Practice Mode와 같은 색으로 표시하는 안을 3.21 §9.1에 추가했다. 구간 On/Off와 별개인 메뉴 소속 표시이며 일반 Loop 복귀·밝은/어두운 테마를 함께 확인한다. 제품 미반영이고 도움말과 별개인 시각적 개선 범위다.
+- 입력 인식은 RMS·clarity·음역을 함께 검사한다. 거리 원인을 확정하지 않고 기존 진단 표시 재사용·최소 RMS 조절 실험을 제안했다. 감도 수치/보존/채점 기록 영향과 언어·도움말 범위는 미확정이다.
+- 하네스 5/6절의 저장 미완료 요약을 최신 배포 상태에 맞췄다. 기존 README·3.20·하네스의 로컬 변경은 보존했다. 문서와 정적 비교 미리보기만 변경했다. 미리보기는 현재 CSS와 자체 SVG를 사용해 격리 Chrome으로 캡처했으며 제품 빌드·기능 검사는 다시 실행하지 않았다.
+
+### 2026-12-23 Practice 기록 저장 사용자 테스트 배포 완료
+
+- 사용자 승인으로 `regression-code/`의 추적 구현 파일을 기존 `regression-code-test-publish/`에 동기화했다. 원본 구현 `3c3b46e`, 배포 커밋 `f209a02dff6eda3ccd03cb0dd7b4631146dbc28b`. 배포 전 원격 main과 사본의 차이는 없었으며 잠금 파일·의존성 버전은 변경하지 않았다. 배포 전용 workflow·Git 설정을 보존하고 README에 기록 보관 한계와 피드백 경로를 반영했다.
+- [GitHub Pages](https://b935342lys.github.io/spredtest/) 배포 완료. [Actions #51096724979](https://github.com/B935342LYS/spredtest/actions/runs/51096724979)의 build/deploy 성공과 공개 `index-CyKskcc3.js`가 해당 CI 산출물임을 확인했다.
+- 배포 사본의 `build`, `test:practice-records`, `test:game`, `test:practice-records-browser`, `test:practice-records-ui`, `test:practice-start-browser`, `test:practice-graph-browser`, `npm audit` 통과. CI는 지정된 Node 24.22.3으로 설치·audit·build를 통과했다. npm audit 보고 취약점은 0건이다.
+- 공개 사이트의 새 Chrome 컨텍스트에서 짧은 JSON 악보를 불러오고 합성 음원의 가상 마이크로 정상 완주·저장 동의·기록 생성·Saved Result·새로고침 유지·Current 표시를 확인했다. 제품 코드/서비스 주입 없이 검사했고 페이지 실행 오류는 없었다. 초기 검사기의 Settings 교정음 버튼 선택과 무판정 가상 입력을 실제 재생 버튼·음원 입력으로 바로잡아 최종 검사를 통과했다. 실마이크 연주 검증을 대신하지 않는다.
+- 하네스·루트 README·3.20 최신 상태를 갱신했다. 제품 코드는 배포 기준으로 고정하고 실마이크·장시간·다른 브라우저/기기 피드백을 받는 단계다. 오류는 기록 유실·잘못된 채점·실행 불가부터 우선 처리한다. 피드백 창구는 [테스트 저장소 Issues](https://github.com/B935342LYS/spredtest/issues)다. 원본 저장소 문서 변경은 로컬에 남겨 두었으며 원본 저장소를 별도로 push하지 않았다.
 
 ### 2026-12-23 기록 조회 실패·삭제 후 갱신 처리
 
