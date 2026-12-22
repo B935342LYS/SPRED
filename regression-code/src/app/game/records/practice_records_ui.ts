@@ -23,6 +23,9 @@ export type PracticeRecordsUi = {
 const retryKinds = new Set<PracticeSaveStatus["kind"]>(["check-failed", "failed", "capacity-reached", "cleanup-required", "duplicate-unavailable"]);
 const labels = { basic: "Basic", optional: "Optional", extra: "Extra" };
 
+/** 목록 조회의 성패와 화면 세대. 무효화된 응답으로 작업 결과 안내를 갱신하지 않는다. */
+type RecordsReadOutcome = { kind: "loaded" | "failed" | "stale"; token: number };
+
 /**
  * 활성 트랙 이름을 표시한다.
  * - 인수 : value : 당시 조건.
@@ -153,6 +156,7 @@ export function bindPracticeRecords(
   let pendingCompletion: PracticeCompletion | null = null;
   let savedResult = false;
   let groups: PracticeRecordGroup[] = [];
+  let groupsReady = false;
   let selected: readonly [string, number] | null = null;
   let mutation = false;
   let persistenceRequested = false;
@@ -231,6 +235,7 @@ export function bindPracticeRecords(
    * - 반환값 : 없음.
    */
   function showGroups(isGroupList: boolean): void {
+    search.disabled = !groupsReady;
     picker.hidden = groupList.hidden = !isGroupList;
     currentButton.setAttribute("aria-pressed", String(scope === "current"));
     allButton.setAttribute("aria-pressed", String(scope === "all" && isGroupList));
@@ -246,6 +251,7 @@ export function bindPracticeRecords(
    * - 반환값 : 없음.
    */
   function renderGroups(): void {
+    if (!groupsReady) return;
     const term = search.value.trim().toLocaleLowerCase();
     groupList.replaceChildren();
     showGroups(true);
@@ -311,6 +317,11 @@ export function bindPracticeRecords(
    * - 반환값 : 없음.
    */
   function returnToGroups(): void {
+    if (!groupsReady) {
+      selected = null;
+      void refresh();
+      return;
+    }
     generation += 1;
     detailGeneration += 1;
     scope = "all";
@@ -478,9 +489,9 @@ export function bindPracticeRecords(
   /**
    * 선택 곡을 읽는다.
    * - 인수 : pair : 곡/버전.
-   * - 반환값 : 완료 Promise.
+   * - 반환값 : 조회 성패 또는 무효화 여부와 화면 세대
    */
-  async function loadGroup(pair: readonly [string, number]): Promise<number> {
+  async function loadGroup(pair: readonly [string, number]): Promise<RecordsReadOutcome> {
     const token = ++generation;
     detailGeneration += 1;
 
@@ -494,7 +505,7 @@ export function bindPracticeRecords(
     meta.textContent = group ? `${duration(group.latest.chartDurationMs)} · ${group.latest.chartNoteCount} notes` : "";
     try {
       const read = await service.listGroup(...pair);
-      if (!active(token)) return token;
+      if (!active(token)) return { kind: "stale", token };
       renderCount(read.count);
       renderRecords(read.records);
     } catch {
@@ -503,21 +514,25 @@ export function bindPracticeRecords(
         count.textContent = "Record count unavailable.";
         tell("Could not read records. Please retry.", true);
       }
+      return { kind: active(token) ? "failed" : "stale", token };
     }
-    return token;
+    return { kind: active(token) ? "loaded" : "stale", token };
   }
 
   /**
    * 현재 화면의 요약을 다시 읽는다.
    * - 인수 : 없음.
-   * - 반환값 : 완료 Promise.
+   * - 반환값 : 조회 성패 또는 무효화 여부와 화면 세대
    */
-  async function refresh(): Promise<number> {
-    if (!board.open) return generation;
+  async function refresh(): Promise<RecordsReadOutcome> {
+    if (!board.open) return { kind: "stale", token: generation };
     const token = ++generation;
     detailGeneration += 1;
 
     // 새 조회 동안 이전 행·경고를 비우고 현재 탭에 맞는 로딩 상태를 표시한다.
+    groupsReady = false;
+    groups = [];
+    groupList.replaceChildren();
     list.replaceChildren();
     cleanup.hidden = true;
     count.textContent = "Loading record count…";
@@ -538,7 +553,7 @@ export function bindPracticeRecords(
         // Current song은 현재 악보와 현행 채점 버전으로 조회한다.
         const serialized = serializePracticeChart(state.document, state.parsed);
         const read = await service.listChart(serialized, PRACTICE_JUDGE_VERSION);
-        if (!active(token)) return token;
+        if (!active(token)) return { kind: "stale", token };
         currentChartHash = read.chartHash;
         selected = [read.chartHash, PRACTICE_JUDGE_VERSION];
         renderCount(read.count);
@@ -554,10 +569,11 @@ export function bindPracticeRecords(
           identity = Promise.resolve(null);
         }
         const [read, chartHash] = await Promise.all([service.listAll(), identity]);
-        if (!active(token)) return token;
+        if (!active(token)) return { kind: "stale", token };
         currentChartHash = chartHash;
 
         // 전체 묶음을 최근 완료순으로 정렬하고 손상·미지원 건수는 정상 목록과 별도로 안내한다.
+        groupsReady = true;
         groups = read.groups.slice().sort((a, b) => b.latest.completedAtMs - a.latest.completedAtMs || b.latest.sequence - a.latest.sequence);
         renderCount(read.count);
         corruptedCount = read.corruptedKeys.length;
@@ -579,8 +595,9 @@ export function bindPracticeRecords(
           true
         );
       }
+      return { kind: active(token) ? "failed" : "stale", token };
     }
-    return token;
+    return { kind: active(token) ? "loaded" : "stale", token };
   }
 
   /**
@@ -657,7 +674,9 @@ export function bindPracticeRecords(
       if (!active(token)) return;
       if (!ticket.keys.length) {
         const refreshed = await refresh();
-        if (active(refreshed)) tell("The records changed. Review the updated list before deleting.");
+        if (refreshed.kind === "loaded" && active(refreshed.token)) {
+          tell("The records changed. Review the updated list before deleting.");
+        }
         return;
       }
       if (!await confirmDeletion(ticket, label) || !active(token)) return;
@@ -666,7 +685,14 @@ export function bindPracticeRecords(
       const outcome = await service.deleteRecords(ticket);
       if (!active(token)) return;
       const refreshed = await refresh();
-      if (active(refreshed)) tell(outcome === "deleted"
+      if (!active(refreshed.token) || refreshed.kind === "stale") return;
+
+      // 삭제 확정과 목록 갱신은 별개다. 재조회 실패 시 오류와 조회 재시도를 유지한다.
+      if (refreshed.kind === "failed") {
+        if (outcome === "deleted") tell("Records deleted. Could not refresh the list. Retry.", true);
+        return;
+      }
+      tell(outcome === "deleted"
         ? "Records deleted."
         : "The records changed. Review the updated list and confirm deletion again.");
     } catch {
@@ -730,6 +756,7 @@ export function bindPracticeRecords(
     }
   });
   search.addEventListener("input", () => {
+    if (!groupsReady) return;
     groupScroll = 0;
     renderGroups();
   });

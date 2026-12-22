@@ -164,6 +164,21 @@ async function main() {
         const deletionDb = makeDb('deletion');
         await deletionDb.save(saveInput(candidate(1)));
         const deletionService = createPracticeRecordService(() => {}, { db: deletionDb, limit: 100 });
+        // 개별 삭제 준비는 상세 저장소를 읽지 않는다. 상세 읽기가 실패해도 확인할 수 있다.
+        const summaryGet = IDBObjectStore.prototype.get;
+        const readStores = [];
+        IDBObjectStore.prototype.get = function (...args) {
+          readStores.push(this.name);
+          if (this.name === 'details') throw new Error('details must not be read for deletion');
+          return summaryGet.apply(this, args);
+        };
+        try {
+          equal((await deletionService.prepareDeletion({ kind: 'single', key: 1 })).keys, [1], 'single deletion reads summary');
+          equal(await deletionDb.readSummary(999), null, 'absent summary');
+          equal(readStores, ['records', 'records'], 'no detail requests');
+        } finally {
+          IDBObjectStore.prototype.get = summaryGet;
+        }
         const deletion = await deletionService.prepareDeletion({ kind: 'chart', chart: [hash, 1] });
         await deletionDb.save(saveInput(candidate(2)));
         equal(await deletionService.deleteRecords(deletion), 'changed', 'added row invalidates group deletion confirmation');

@@ -530,8 +530,8 @@ export function createPracticeRecordService(
       // 삭제 종류에 맞는 유효 주키를 읽어 사용자에게 보여 줄 확인 집합을 고정한다.
       let keys: IDBValidKey[];
       if (target.kind === "single") {
-        const pair = await db().readPair(target.key);
-        keys = pair.summary && readPracticeRecordSummary(pair.summary).kind === "valid" ? [pair.summary.key] : [];
+        const summary = await db().readSummary(target.key);
+        keys = summary && readPracticeRecordSummary(summary).kind === "valid" ? [summary.key] : [];
       } else {
         const read = await db().query(target.kind === "chart" ? target.chart : undefined);
         keys = target.kind === "chart"

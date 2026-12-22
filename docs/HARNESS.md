@@ -464,6 +464,13 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-23 기록 조회 실패·삭제 후 갱신 처리
+
+- All records 로딩·실패 중에는 이전 묶음 목록을 비우고 검색어를 유지한 채 검색을 잠근다. 조회 성공 후 검색을 다시 허용하며 입력 이벤트도 조회 준비 상태를 검사한다.
+- 목록 조회 결과에 성공·실패·무효화를 구분해 삭제 성공 또는 대상 변경 안내가 조회 오류를 덮어쓰지 않게 했다. 삭제 성공·재조회 실패는 두 결과를 함께 표시하고 Retry는 조회만 수행한다.
+- 개별 삭제 확인은 새 DB `readSummary()`로 요약만 읽는다. 상세 열람의 `readPair()`, 실제 삭제의 재검증·원자성·저장 형식은 유지한다.
+- 타입 검사 포함 `build`, `test:practice-records-browser`, `test:practice-records-ui`, `git diff --check` 통과. 검색 로딩/실패/복구, 삭제 성공 후 조회 실패와 조회만 재시도, 대상 부재/변경 뒤 선택 묶음 조회 실패, 상세 저장소 읽기 금지를 검사했다. 테스트 서버가 꺼져 있어 5199 포트로 기동한 뒤 브라우저 검사를 통과했다. 기존 AGENTS.md 변경을 보존했으며 커밋·배포는 하지 않았다.
+
 ### 2026-12-22 기록 상수 모듈 통합
 
 - 전체 상한 1000건과 경고 기준 950건을 `practice_record_policy.ts`로 옮기고 main/UI 참조를 갱신했다. 상수 전용 `practice_record_limits.ts`는 제거했다. 동작·수치는 유지하며 타입 검사를 포함한 `build`를 통과했다.

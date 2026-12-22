@@ -213,6 +213,30 @@ async function main() {
     assert.ok((await page.locator('.records-group-open').allTextContents()).some(text => text.includes('UI Chart B - Previous artist')));
     assert.match(await page.locator('.records-group-open').filter({ has: page.locator('.records-current-badge') }).innerText(), /UI Chart A.*testArtist/);
     assert.match(await page.locator('.records-corruption').innerText(), /2 damaged.*1 unavailable/);
+    // 재조회 중/실패 뒤에는 이전 묶음을 검색하거나 오류 안내를 지울 수 없다.
+    await page.locator('.records-search').fill('UI Chart B');
+    await page.evaluate(() => {
+      const service = window.__recordsApp.service;
+      window.__restoreListAll = service.listAll;
+      service.listAll = () => new Promise((_resolve, reject) => { window.__rejectListAll = reject; });
+      document.querySelector('.records-refresh').click();
+    });
+    assert.equal(await page.locator('.records-search').isDisabled(), true);
+    assert.equal(await page.locator('.records-group-open').count(), 0);
+    await page.evaluate(() => {
+      document.querySelector('.records-search').dispatchEvent(new Event('input'));
+      window.__rejectListAll(new Error('injected list failure'));
+    });
+    await page.waitForFunction(() => document.querySelector('.records-message').dataset.error === 'true');
+    await page.locator('.records-search').dispatchEvent('input');
+    assert.equal(await page.locator('.records-search').isDisabled(), true);
+    assert.equal(await page.locator('.records-search').inputValue(), 'UI Chart B');
+    assert.match(await page.locator('.records-message').innerText(), /Could not read records/);
+    assert.equal(await page.locator('.records-refresh').isVisible(), true);
+    await page.evaluate(() => { window.__recordsApp.service.listAll = window.__restoreListAll; });
+    await page.locator('.records-refresh').click(); await waitLoaded();
+    assert.equal(await page.locator('.records-search').isEnabled(), true);
+    assert.equal(await page.locator('.records-group-open').count(), 1);
     await page.locator('.records-search').fill('UI Chart B'); await chooseFirst(); await waitRows(1);
     await page.locator('.records-all').click();
     assert.equal(await page.locator('.records-all').getAttribute('aria-pressed'), 'true');
@@ -237,14 +261,49 @@ async function main() {
       const folder = join(__dirname, '../../.agents/tmp'); mkdirSync(folder, { recursive: true });
       await page.screenshot({ path: join(folder, `practice-records-${width}.png`) });
     }
+    // 대상 부재/변경 후 재확인 경로에서도 선택 묶음의 재조회 실패를 덮어쓰지 않는다.
+    for (const failure of ['missing', 'changed']) {
+      await page.evaluate(failure => {
+        const service = window.__recordsApp.service;
+        const { prepareDeletion, deleteRecords, listGroup } = service;
+        window.__restoreDeletionFailure = () => Object.assign(service, { prepareDeletion, deleteRecords, listGroup });
+        service.listGroup = async () => { throw new Error('injected group refresh failure'); };
+        if (failure === 'missing') service.prepareDeletion = async () => ({ kind: 'single', keys: [] });
+        else service.deleteRecords = async () => 'changed';
+      }, failure);
+      await page.locator('.record-delete').click();
+      if (failure === 'changed') await page.locator('.records-confirm-delete').click();
+      await page.waitForFunction(() => document.querySelector('.records-message').textContent === 'Could not read records. Please retry.');
+      assert.equal(await page.locator('.records-message').getAttribute('data-error'), 'true');
+      assert.equal(await page.locator('.records-refresh').isVisible(), true);
+      assert.equal(await recordCount(), 6);
+      await page.evaluate(() => window.__restoreDeletionFailure());
+      await page.locator('.records-refresh').click(); await waitRows(1);
+    }
     await page.locator('.record-delete').click();
     await page.waitForFunction(() => document.querySelector('#practice-record-delete').open);
     assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Cancel');
     await page.locator('#practice-record-delete button[value="cancel"]').click();
     assert.equal(await recordCount(), 6);
+    // 삭제는 확정됐지만 목록만 실패하면 재시도는 삭제를 반복하지 않는다.
+    await page.evaluate(() => {
+      const service = window.__recordsApp.service;
+      window.__deleteCalls = 0;
+      const originalDelete = service.deleteRecords;
+      window.__restoreDelete = originalDelete;
+      service.deleteRecords = async (...args) => { window.__deleteCalls++; return originalDelete(...args); };
+      window.__restoreListAll = service.listAll;
+      service.listAll = async () => { throw new Error('injected post-delete refresh failure'); };
+    });
     await page.locator('.record-delete').click(); await page.locator('.records-confirm-delete').click();
-    await page.waitForFunction(() => document.querySelector('.records-message').textContent === 'Records deleted.');
+    await page.waitForFunction(() => document.querySelector('.records-message').textContent === 'Records deleted. Could not refresh the list. Retry.');
+    assert.equal(await page.locator('.records-message').getAttribute('data-error'), 'true');
+    assert.equal(await page.locator('.records-refresh').isVisible(), true);
     assert.equal(await recordCount(), 5);
+    await page.evaluate(() => { window.__recordsApp.service.listAll = window.__restoreListAll; });
+    await page.locator('.records-refresh').click(); await waitLoaded();
+    assert.equal(await page.evaluate(() => window.__deleteCalls), 1);
+    await page.evaluate(() => { window.__recordsApp.service.deleteRecords = window.__restoreDelete; });
     if (await page.locator('.records-list').isVisible()) await page.locator('.records-all').click();
     await page.locator('.records-search').fill('UI Chart A');
     await page.locator('.record-delete-group').click();

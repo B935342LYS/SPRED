@@ -28,6 +28,7 @@ export type PracticePersistence = "persistent" | "not-persistent" | "unsupported
 export type PracticeRecordDb = {
   hasChart(chartHash: string): Promise<boolean>;
   query(chart?: readonly [string, number]): Promise<PracticeDbQuery>;
+  readSummary(key: IDBValidKey): Promise<PracticeDbRow | null>;
   readPair(key: IDBValidKey): Promise<{ summary: PracticeDbRow | null; detail: PracticeDbRow | null }>;
   save<T>(input: PracticeDbSaveInput<T>): Promise<PracticeDbSaveResult<T>>;
   remove(keys: readonly IDBValidKey[], validate: (rows: PracticeDbRow[]) => boolean,
@@ -133,6 +134,21 @@ export function createPracticeRecordDb(options: { name?: string; onNotice?: (not
         readRows(chart ? records.index("byChart") : records, chart ? [...chart] : null, value => { rows = value; });
         const request = records.count(); request.onsuccess = () => { count = request.result; };
         return () => ({ rows, count });
+      });
+    },
+    /**
+     * 삭제 확인에 필요한 요약 한 건만 읽는다. 상세 그래프는 복제하지 않는다.
+     * - 인수 : key : 실제 주키
+     * - 반환값 : 요약 원본 또는 부재
+     */
+    async readSummary(key) {
+      return transact(await open(), "readonly", tx => {
+        let summary: PracticeDbRow | null = null;
+        const request = tx.objectStore("records").get(key);
+        request.onsuccess = () => {
+          if (request.result !== undefined) summary = { key, value: request.result };
+        };
+        return () => summary;
       });
     },
     /** 같은 시점의 요약/상세 한 쌍을 읽는다. - 인수 : key : 실제 주키. - 반환값 : 원본 또는 부재. */
