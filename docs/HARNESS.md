@@ -259,7 +259,7 @@ Interpretation rules:
 ## 5. Topic Entry Points
 
 Practice 실사용 개선 협의 (2026-12-23):
-- `docs/3.21-practice-usability-improvement-spec.md` — 재연주·진입 잠금·트랙 보존·Sync·RMS·아이콘·Range Practice 색상 1차 정책 확정. 도움말은 나머지 구현 후 논의, 다국어 보류. 제품 미반영.
+- `docs/3.21-practice-usability-improvement-spec.md` — 1차 정책 확정. 1단계 U2 재연주 구현·자동 검사 완료, 2~7단계 미착수, 미배포. 도움말은 나머지 구현 후 논의, 다국어 보류.
 
 Post-exhibition feature specifications (2026-12-09 current work):
 - `docs/3.16.2-track-expansion-gpt-suggestion.md` — 2026-12-10 트랙 확장 보류 명세. 사용자 결정으로 먼저 기존 3트랙 기반 MIDI import 진행. 6트랙 기능은 미구현
@@ -365,7 +365,7 @@ Appendix:
 ## 6. Document Status
 
 `feature-draft`
-- `3.21-practice-usability-improvement-spec.md` — 장시간 실사용 개선 1차 정책 확정·구현 전. RMS 범위/표현·Sync 배치/문구·저장 표기까지 확정했으며 도움말/다국어는 후속이다.
+- `3.21-practice-usability-improvement-spec.md` — 장시간 실사용 개선 1차 정책 확정. 1단계 U2 로컬 구현·자동 검사 완료. 다음은 2단계 U3이며 도움말/다국어는 후속이다.
 - `3.17.5-practice-graph-architecture-plan.md` — 확정 아키텍처의 실행 계획. 단계 0~6 완료. UI 안정화 후 구포맷 지원 제거와 코드 정리까지 완료. 저장 미착수.
 - `3.17.6-practice-graph-record-contract.md` — 확정 구현 계약·검증 기록. 공통 수집기/포맷 4 제품 적용 완료. 단계 0 당시 상태와 후속 완료 기록을 구분한다.
 - `3.17.4-practice-deviation-scatter-spec.md` — 산점도 정책·협의 이력. 제품 적용 완료이며 현행 표본 전체 보관과 화면 구현은 3.17.5·3.18을 따른다.
@@ -468,10 +468,27 @@ If memo content is explicitly adopted by the user for implementation order or st
 
 ## 9. Current Working Mode
 
+### 2026-12-24 사용성 개선 2단계 U3 완료 — 다음은 3단계
+
+- [3.21 §10.6](3.21-practice-usability-improvement-spec.md)의 U3만 로컬 구현했다. 일반 playing/오디오 준비 중 신규 Practice 진입을 차단하며 흐림+불투명 자물쇠를 표시한다. 마이크 권한 대기 중 Play/Space를 막고 늦은 stream을 회수한다. 기존 Practice 종료 기능은 유지한다.
+- 일반 paused에서 진입하면 controller·YouTube·seek·화면을 0초로 초기화한다. ready에서 직접 고른 탐색 위치, Range Practice의 설정 시작점, 기존 Practice pause/resume을 각각 유지한다. 과거 paused 이력은 0초 전체 연주의 기록 저장 자격에 영향을 주지 않는다.
+- controller에 요청 세대 기반 `isStarting()` 조회를 추가했다. UI/이벤트는 공통 진입 조건을 사용한다. parser/analyzer·합성·DB/저장 서비스·채점/그래프 알고리즘은 변경하지 않았다. 3.2의 기존 ready 탐색 금지는 최신 3.21 확정에 맞춰 탐색 막대 예외로 갱신했다.
+- `typecheck`, `test:game`, `test:audio`, `test:practice-start-browser`, `test:practice-records-ui`, `test:practice-graph-browser`, `build`, `git diff --check` 통과. 실제 UI의 밝은/어두운 테마·390px 자물쇠 표시를 확인했다. 합성 MediaStream과 통제된 오디오의 지연/실패/취소·시작점·재개·저장 자격 검증이며 실마이크·실제 YouTube 출력·타 브라우저 실사용은 미검증이다.
+- 기존 1단계 변경을 보존하고 2.3/3.2/3.21을 갱신했다. 커밋·푸시·배포는 하지 않았다. 다음 요청의 범위는 **3단계 U4 활성 트랙 새로고침 보존만**이며 아직 착수하지 않았다.
+
+### 2026-12-23 사용성 개선 1단계 U2 완료 — 다음은 2단계
+
+- [3.21 §10.5](3.21-practice-usability-improvement-spec.md)의 U2만 로컬 구현했다. 완료 후 결과/리더보드 열람을 마쳐 연주 화면으로 복귀하면 Stop 공통 경로로 위치 0·ready가 되고 Play 한 번으로 새 연주를 시작한다. 저장 Details 닫기와 같은 최신 기록 재열람은 초기화하지 않는다.
+- 기록 UI가 결과 데이터와 별도로 초기화 대기 runId를 관리하고 main이 playback control에 연결한다. 새 실제 시작·모드 종료·악보 변경으로 이전 대기를 무효화한다. 저장 진행·실패 재시도·마이크 연결·사용자 설정을 유지하며 DB/서비스/채점 알고리즘은 변경하지 않았다.
+- `typecheck`, `test:game`, `test:practice-start-browser`, `test:practice-records-ui`, `test:practice-graph-browser`, `build`, `git diff --check` 통과. 격리 Chrome/DB와 통제된 오디오의 재연주·열람 전환·늦은 이벤트·저장/재시도·저장 제외·설정 보존을 확인했다. 실마이크·실제 YouTube·다른 브라우저/기기는 미검증이다.
+- 3.2/3.20의 관련 설명과 3.21 상태표를 갱신했다. 기존 사용자 문서 변경은 보존했다. 커밋·푸시·배포는 하지 않았다. 다음 요청의 범위는 **2단계 U3 진입 잠금·자물쇠·paused 초기 시작점만**이며 아직 착수하지 않았다.
+
 ### 2026-12-23 실사용 사용성 개선 명세 — 후속 사용자 결정 반영
 
+- **계획 수립 당시 기록:** 3.21 §10의 순서는 U2 → U3 → U4 → U1 RMS → U7 Sync → U5/U8 시각 정리 → 통합 확인이다. 한 단계 구현·검증·기록 후 보고하고 다음 단계로 자동 확대하지 않는다. 최신 완료 상태·재개 지점은 위 최신 단계 완료 기록을 따른다.
 - 사용자 관찰을 [3.21](3.21-practice-usability-improvement-spec.md)에 정리했다. 기록 저장은 구현·1차 점검·배포 완료 상태로 두고, 남은 버그는 사용자 피드백으로 좁게 수정한다. 이번 작업에서 제품 코드·배포는 변경하지 않았다.
 - 일반 playing 중 신규 진입은 잠그고 paused/stopped에서는 허용한다. 일반 paused에서 진입해도 일시정지 위치가 아닌 설정 Practice 시작점에서 새 연주를 시작한다. Practice 자체 paused/resume는 유지한다. 잠금 이유 문구는 추가하지 않으며 [비교 미리보기](assets/3.21-practice-lock-preview.html)의 흐림+자물쇠 B안을 사용자 확정으로 채택했다. 제품 미반영이다.
+- U3 경계 추가 확정: 일반 paused → 신규 Practice 진입 때 구간 연습이 꺼져 있으면 초기 시작 위치는 0초다. 이후 Practice에서 사용자가 직접 시작 위치를 바꾸면 그 선택을 유지하며, 구간 On이면 설정 구간 시작점을 사용한다. 일반 Loop를 자동으로 Range Practice On으로 계승하지 않는다.
 - 결과 초기화는 사용자 확정: 연주 직후 결과·리더보드 열람을 마쳐 연주 화면으로 돌아올 때 해당 완료 연주에 한 번만 수행한다. Leaderboard에서 같은 최신 기록 Details를 열어 닫아도 목록 복귀만 한다. 결과↔리더보드 전환은 초기화 대기를 유지하고, 새 연주·악보 변경·모드 종료는 이전 대기를 무효화한다. 이미 초기화한 뒤 재열람해도 다시 초기화하지 않는다. 저장 진행/재시도 수명은 보존한다.
 - U4는 전체 제안 확정: 악보 공통 localStorage 설정으로 사용자 토글 변경 시 저장하고 초기화 때 복원한다. 빈 배열 보존, 부재/손상 시 basic 기본값, 저장소 실패 시 세션 유지, 다중 탭 실시간 동기화 제외를 포함한다. 악보 교체 유지 동작은 그대로 두며 제품 구현은 후속이다.
 - 시각적 직관성과 간결한 문구를 우선한다. 후속 권장안 채택으로 Sync 공통 `▶ Start`/`■ Stop`은 첫 보정 제목 옆, 안내는 `Note at red line = beep` / `One short note per beep`로 확정했다. 큰 그림은 넣지 않고 작은 음표/화살표는 필요가 남을 때 후속 비교한다. 확정 범위는 사용자 시안을 필수 대기로 남기지 않으며 이후 시안을 화면 조정에 반영한다. 다국어·설명 중심 도움말은 자동 후속 구현 범위가 아니다.
