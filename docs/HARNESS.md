@@ -175,7 +175,7 @@ Code commentary guide:
 `docs/implementation-memo/` : `memo`
 `regression-code/` : `active`
 - stable SPRED implementation root for `B935342LYS/SPRED`
-- 2026-12-23 테스트 배포의 원본 구현 기준은 `3c3b46e`, 배포 사본은 `f209a02`다. 배포 후 문서 갱신은 별도이며 구현·배포·검증 범위는 9절 최상단을 따른다.
+- 2026-12-24 테스트 배포의 원본 구현 기준은 `24d466d`, 배포 사본은 `2f5ed1a`다. 배포 후 문서 갱신은 별도이며 구현·배포·검증 범위는 9절 최상단을 따른다.
 
 `regression-code-extend/` : `local-extension-copy`
 - local-only working copy for higher-risk third-extension experiments such as MIDI import
@@ -467,6 +467,32 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-24 사용성 개선 4단계 U1 완료 — 다음은 5단계
+
+- 최종 감도 범위 수정: 0.002~0.02, `0.02 * 10 ** (-position / 100)` 단일 로그 매핑이다. Reset은 정확히 0.01을 적용·저장하고 표시/표식은 위치 30이다. 수동 위치 30과의 미세한 차이를 허용하며 보정은 추가하지 않았다. 아래 최초 범위·중앙 위치 설명보다 이 결정을 우선한다. 범위 밖의 기존 저장값은 기본값으로 복원한다.
+
+- 후속 사용자 조정: 큰 Effects 제목을 제거하고 Effect로 표기를 줄였다. Sensitivity/Effect 슬라이더의 시작점·길이·라벨 수직 중앙을 통일하고 −/+도 아래쪽에 배치했다. 세 화면 폭의 정렬과 빌드를 확인했다. 5단계는 계속 미착수다.
+
+- [3.21 §10.9](3.21-practice-usability-improvement-spec.md)의 RMS 감도를 로컬 구현했다. Settings의 Sensitivity는 0~100 정수 위치를 최소 RMS 0.05~0.002로 로그 매핑하며 중앙/Reset은 0.01이다. −/+·중앙 표식을 제공하고 숫자/백분율 안내·감도 전용 잠금은 추가하지 않았다.
+- `game-min-rms` 사용자 설정을 즉시 적용·저장·복원하고 악보 교체에도 세션값을 유지한다. 실제 입력/Sync에서 매 프레임 최신 문턱을 사용한다. Pitchy 4.1.0의 기존 최소 음량 0을 확인했으며 clarity/음역·채점·기록 형식/버전은 변경하지 않았다.
+- `typecheck`, `test:game`, `test:sensitivity-browser`, `test:practice-start-browser`, `test:practice-graph-browser`, `build`, `git diff --check` 통과. 합성 사인파·무음·잡음·문턱/저장 경계, 실제 브라우저 입력의 quiet/voice/Reset 전환, Sync 시험·키보드·세 화면 폭·기존 잠금·새로고침을 확인했다. 실마이크 인식 개선과 장시간 오인식은 후속 확인 대상이다.
+- 3.2/3.13/3.21을 갱신하고 기존 변경을 보존했다. 3·4단계는 미배포이며 공개 사이트는 1·2단계 `2f5ed1a`다. 다음 범위는 **5단계 U7 Sync 배치·짧은 안내만**이며 아직 착수하지 않았다.
+
+### 2026-12-24 사용성 개선 3단계 U4 완료 — 다음은 4단계
+
+- [3.21 §10.8](3.21-practice-usability-improvement-spec.md)의 활성 트랙 영구 보존을 로컬 구현했다. `regression-code:active-track-ids`에 악보 공통 ID 배열을 저장하며 최초 초기화에서 복원한다. 사용자 토글만 저장하고 파일/Local/Examples 로드의 기존 유지 정책은 그대로다.
+- 정상 빈 배열·빈 트랙 선택을 유지하고 중복/순서를 정규화한다. 부재·손상·읽기 실패는 basic 기본값, 쓰기 실패는 현재 세션 유지다. 다른 탭은 실시간 반영하지 않고 다음 로드에서 저장값을 읽는다. 최초 상태의 공통 선택을 기존 렌더·편집·재생에 전달하며 해당 알고리즘이나 기록 정책은 변경하지 않았다.
+- `typecheck`, `test:track`, `test:track-browser`, `test:edit`, `build`, `git diff --check` 통과. 실제 Chrome에서 8개 조합 새로고침, 빈 선택, 악보 로드/실패, 로드 시 쓰기 없음, 탭 격리, 읽기·쓰기 오류를 확인했다. 기존 설치 환경만 사용했으며 페이지 실행 오류는 없었다.
+- 2.6의 새로고침 초기화 규칙을 최신 U4 보존 결정으로 갱신했다. 기존 배포 기록 변경을 보존하고 커밋·푸시·배포하지 않았다. 공개 사이트는 아래 1·2단계 `2f5ed1a`다. 다음 범위는 **4단계 U1 RMS 감도/Reset/설정 보존만**이며 아직 착수하지 않았다.
+
+### 2026-12-24 사용성 개선 1·2단계 테스트 배포 완료
+
+- 사용자 배포 요청에 따라 원본 `24d466d`의 구현·검사 변경 15개 파일을 `regression-code-test-publish/`에 동기화하고 바이트 일치를 확인했다. 배포 README를 포함한 커밋은 `2f5ed1ad4fbe0392a1e1b8f4c41f991a941dbf6b`이며 `spredtest/main`에 푸시했다. 배포 전 사본과 원격 main은 일치했고 의존성·잠금 파일·workflow는 변경하지 않았다.
+- [테스트 사이트](https://b935342lys.github.io/spredtest/)와 [Pages Actions 51371603323](https://github.com/B935342LYS/spredtest/actions/runs/51371603323)의 build/deploy 성공을 확인했다. 배포 사본의 `build`(타입·라이선스·피아노 자산 검사 포함), `npm audit`(취약점 0건), `git diff --check`가 통과했다. 직전 구현 단계의 기능 검증 결과는 아래 완료 기록을 따른다.
+- 공개 JS `index-hdFrpi7T.js`는 로컬 산출물과 raw 악보 템플릿의 Windows CRLF 표현만 달랐으며 이를 정규화한 전체 내용이 일치했다. CSS `index-BtshZDwp.css`도 일치했다. 첫 대조의 일반 CRLF 처리로는 빌드된 템플릿의 이스케이프된 CR을 제거하지 못해 검사기를 수정했고 최종 대조를 통과했다.
+- 새 Chrome 컨텍스트에서 공개 제품 코드 수정/서비스 주입 없이 JSON 로드 → 일반 재생 중 진입 잠금·자물쇠 → 일반 paused의 1초 위치에서 Practice 진입 후 0초 → 가상 마이크 완주·저장 → 같은 기록 Details 닫기 시 finished 유지 → 목록까지 닫으면 ready/0초 → Play 한 번 재연주·자동 저장 → 새로고침 후 두 기록 유지까지 확인했다. 페이지 실행 오류는 없었다. 합성 음원의 가상 마이크 검사이며 실마이크·YouTube 출력·타 기기 장시간 검증을 대신하지 않는다.
+- 3.21 상태표와 루트 README를 갱신했다. 배포 사본은 clean이며 원본 저장소의 이번 배포 기록은 로컬 문서 변경으로 남긴다. 다음 구현은 **3단계 U4 활성 트랙 새로고침 보존**이며 아직 착수하지 않았다.
 
 ### 2026-12-24 사용성 개선 2단계 U3 완료 — 다음은 3단계
 

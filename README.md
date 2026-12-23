@@ -2,6 +2,8 @@
 
 이 저장소는 오타마톤/현악기용 악보 편집기 `회귀 코드`의 작업공간이다. TypeScript + HTML + CSS 웹 앱을 구현해 GitHub Pages로 배포하고 있으며, Google Sheets + Apps Script 기반의 `이세계 코드`는 참고 구현체로 보존한다.
 
+2026-12-24 Practice 사용성 개선 1·2단계를 [테스트 사이트](https://b935342lys.github.io/spredtest/)에 배포했다. 완료 결과/리더보드 열람 종료 후 재연주 초기화, 일반 재생 중 Practice 진입 잠금·자물쇠, 일반 일시정지에서 진입 시 0초 초기화를 반영했다. 원본 구현은 `24d466d`, 테스트 배포는 `2f5ed1a`다.
+
 2026-12-23 Practice 기록 저장·Leaderboard를 [테스트 사이트](https://b935342lys.github.io/spredtest/)에 배포했다. 브라우저 내 자동 저장, 악보·채점 버전별 Top 10, 상세 그래프 열람·삭제를 제공한다. 기록은 해당 사이트의 브라우저에만 보관되며 동기화·백업은 제공하지 않는다. 최신 검증 범위와 후속 실사용 점검은 [하네스 9절](docs/HARNESS.md#9-current-working-mode)을 우선 확인한다.
 
 ## 디렉터리 구성
