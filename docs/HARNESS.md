@@ -175,7 +175,7 @@ Code commentary guide:
 `docs/implementation-memo/` : `memo`
 `regression-code/` : `active`
 - stable SPRED implementation root for `B935342LYS/SPRED`
-- 2026-12-24 테스트 배포의 원본 구현 기준은 `24d466d`, 배포 사본은 `2f5ed1a`다. 배포 후 문서 갱신은 별도이며 구현·배포·검증 범위는 9절 최상단을 따른다.
+- 2026-12-24 최신 테스트 배포는 `f08dc35`다. 원본 `24d466d` 이후의 3·4단계 로컬 구현을 포함하며 원본 작업 트리는 미커밋 상태다. 구현·배포·검증 범위는 9절 최상단을 따른다.
 
 `regression-code-extend/` : `local-extension-copy`
 - local-only working copy for higher-risk third-extension experiments such as MIDI import
@@ -467,6 +467,14 @@ If memo content is explicitly adopted by the user for implementation order or st
 - still resolve rule conflicts in favor of the active specification documents
 
 ## 9. Current Working Mode
+
+### 2026-12-24 작업 마감 — 1~4단계 배포 완료, 다음은 5단계
+
+- 사용자 요청으로 3단계 트랙 선택 보존·4단계 RMS 감도와 후속 슬라이더 정렬/범위 수정을 배포했다. 배포 커밋은 `f08dc3567248813bbe57d99180178209af7aef80`, [Pages Actions 51381595986](https://github.com/B935342LYS/spredtest/actions/runs/51381595986)의 build/deploy 모두 성공이다. [공개 사이트](https://b935342lys.github.io/spredtest/)에 반영됐다.
+- 최종 감도는 0.02~0.002의 단일 로그 매핑이며 Reset은 정확히 0.01, 표시/표식은 위치 30이다. 수동 위치 30의 미세한 차이를 허용하고 보정을 추가하지 않았다. Effects 큰 제목 제거·Effect 명칭·동일 슬라이더 시작점/길이·라벨 중앙 정렬·하단 −/+를 포함한다. 트랙 선택은 빈 배열 포함 새로고침 후 복원된다.
+- 원본 `24d466d` 이후 미커밋 구현/검사 변경을 배포 사본에 복사했다. 대상 401개 파일의 바이트 일치를 확인했다. 배포 사본 build(타입·라이선스·자산 포함), npm audit(보고 취약점 0), diff 검사 통과. 의존성·잠금 파일·workflow 변경은 없다. 배포 사본은 clean이며 원본 코드/문서 변경은 로컬 미커밋으로 유지한다.
+- 공개 JS `index-CPWLU7Fj.js`는 raw 악보 템플릿의 줄바꿈 차이를 정규화하면 로컬 빌드와 전체 일치하며 CSS `index-CehjWc8K.css`도 일치한다. 공개 사이트에서 `test:sensitivity-browser`와 `test:track-browser`를 실행해 모두 통과했다. 작은 합성 MediaStream의 감도/Reset 반영, Sync 시험·키보드·세 화면 폭·잠금·저장 실패·재로딩, 트랙 8개 조합·빈 선택·파일/Local/모의 Examples·로드 실패·탭 격리·저장소 오류를 확인했다. 페이지 실행 오류는 없었다. 격리 브라우저 데이터만 사용했으며 실마이크/실제 외부 Examples 서비스/장시간·다른 기기 검증을 대신하지 않는다.
+- 오늘 작업은 여기서 종료한다. **다음 재개 범위는 5단계 U7: Sync Start/Stop 배치와 짧은 안내 문구**다. 6단계 아이콘/Range Practice 색, 7단계 통합 확인은 후속이며 도움말은 나머지 완료 후 논의를 재개한다. 아래 미배포 표기는 당시 이력이고 현재 상태는 이 마감 기록을 우선한다.
 
 ### 2026-12-24 사용성 개선 4단계 U1 완료 — 다음은 5단계
 
